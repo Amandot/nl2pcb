@@ -1,0 +1,35 @@
+# DVC Pipeline Specification for NL2PCB Phase 1
+stages:
+  generate_circuits:
+    cmd: python -m pipeline.generators.circuit_generator --output data/circuits --count 10 --seed 42 --params pipeline/params.yaml
+    deps:
+      - pipeline/params.yaml
+      - pipeline/topologies
+      - pipeline/generators/circuit_generator.py
+    outs:
+      - data/circuits
+
+  generate_placements:
+    cmd: python -m pipeline.generators.placement_generator --circuits data/circuits --output data/placements --candidates 4 --seed 42
+    deps:
+      - data/circuits
+      - pipeline/generators/placement_generator.py
+      - pipeline/generators/kicad_exporter.py
+    outs:
+      - data/placements
+
+  render_layouts:
+    cmd: python -m pipeline.rendering.rasterizer --placements data/placements --output data/rendered --size 256
+    deps:
+      - data/placements
+      - pipeline/rendering/rasterizer.py
+    outs:
+      - data/rendered
+
+  simulate_emi:
+    cmd: python -m pipeline.simulation.openems_solver --placements data/placements --output data/simulation --ratio 0.25 --seed 42
+    deps:
+      - data/placements
+      - pipeline/simulation/openems_solver.py
+    outs:
+      - data/simulation
