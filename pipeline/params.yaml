@@ -1,0 +1,51 @@
+# NL2PCB Phase 1 Data Pipeline Parameters
+
+pipeline:
+  seed: 42
+  circuits_per_topology: 10   # 5 topologies * 10 = 50 circuits
+  candidates_per_circuit: 4   # 2 random + 2 heuristic = 200 placements
+  simulation_subset_ratio: 0.25 # 25% of placements simulated with OpenEMS (~50 placements)
+
+topologies:
+  buck:
+    vin_range: [4.5, 24.0]     # Volts
+    vout_range: [1.2, 5.0]     # Volts
+    iout_range: [0.5, 4.0]     # Amperes
+    fsw_range: [300000, 2200000] # Hz (300 kHz - 2.2 MHz)
+  boost:
+    vin_range: [2.7, 12.0]     # Volts
+    vout_range: [5.0, 24.0]    # Volts
+    iout_range: [0.2, 2.5]     # Amperes
+    fsw_range: [400000, 1600000] # Hz (400 kHz - 1.6 MHz)
+  ldo:
+    vin_range: [2.5, 12.0]     # Volts
+    vout_range: [1.2, 5.0]     # Volts
+    iout_range: [0.1, 1.5]     # Amperes
+    vdrop_min: 0.2             # Volts
+  opamp_filter:
+    cutoff_range: [1000, 100000] # Hz (1 kHz - 100 kHz)
+    gain_range: [1.0, 10.0]
+    q_range: [0.5, 1.5]
+  mcu_board:
+    freq_range: [8000000, 48000000] # Hz (8 MHz - 48 MHz crystal clock)
+    vdd_range: [3.0, 3.6]           # Volts
+    gpio_count_range: [8, 24]
+
+rendering:
+  image_size: 256              # 256x256 pixels
+  channels:
+    - copper_top               # Channel 0: F.Cu
+    - copper_bottom            # Channel 1: B.Cu
+    - silkscreen               # Channel 2: F.SilkS
+    - board_outline            # Channel 3: Edge.Cuts
+  board_margin_mm: 3.0
+
+simulation:
+  substrate_er: 4.4
+  substrate_tand: 0.02
+  substrate_thickness_mm: 1.6
+  copper_thickness_um: 35.0
+  frequency_sweep_steps: 101
+  f_start_hz: 1000000          # 1 MHz
+  f_stop_hz: 1000000000        # 1 GHz
+  cispr_distance_m: 3.0
