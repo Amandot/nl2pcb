@@ -1,0 +1,16 @@
+{
+  "id": "0b144b80-2f61-442c-8b09-63cb0b2f02b9",
+  "name": "Pipeline Stage Test",
+  "spec": null,
+  "schematic": null,
+  "optimization": null,
+  "currentStage": "nlu",
+  "stageStatuses": {
+    "nlu": "pending",
+    "schematic": "pending",
+    "layout": "pending"
+  },
+  "logs": [],
+  "createdAt": "2026-09-13T05:15:08.990757+00:00",
+  "updatedAt": "2026-09-13T05:15:08.990757+00:00"
+}

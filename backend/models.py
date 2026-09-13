@@ -1,5 +1,5 @@
 from pydantic import BaseModel, Field, model_validator
-from typing import Optional, List, Union
+from typing import Optional, List, Union, Dict, Any
 
 class CircuitSpec(BaseModel):
     topology: str = Field(description="The topology of the circuit, e.g., 'buck', 'boost', 'ldo'")
@@ -34,10 +34,18 @@ class ParseResponse(BaseModel):
 class ClarifyResponse(BaseModel):
     question: str
 
+class NodePosition(BaseModel):
+    x: float = 0.0
+    y: float = 0.0
+
 class Node(BaseModel):
     id: str
     label: str
-    type: str = ""
+    type: str = "component"
+    value: Optional[str] = None
+    footprint: Optional[str] = None
+    tolerance: Optional[str] = None
+    position: Optional[NodePosition] = None
     x: float = 0.0
     y: float = 0.0
 
@@ -47,10 +55,12 @@ class Edge(BaseModel):
     target: str
     source_pin: str = ""
     target_pin: str = ""
+    netName: Optional[str] = None
 
 class SchematicGraph(BaseModel):
     nodes: List[Node] = Field(default_factory=list)
     edges: List[Edge] = Field(default_factory=list)
+    rawKicadSch: Optional[str] = None
 
 class SynthesisJobStatus(BaseModel):
     job_id: str
@@ -83,10 +93,27 @@ class OptimizationPoint(BaseModel):
     fitness: float
     layout: PCBLayout
 
+class BeforeAfterComparison(BaseModel):
+    beforeEmi: float
+    afterEmi: float
+    emiReductionPercent: float
+    beforeTraceLength: float
+    afterTraceLength: float
+    traceLengthReductionPercent: float
+    beforeArea: float
+    afterArea: float
+    areaReductionPercent: float
+    nluLatency: Optional[float] = None
+    schematicLatency: Optional[float] = None
+    layoutLatency: Optional[float] = None
+    totalLatency: Optional[float] = None
+
 class OptimizationMetrics(BaseModel):
     emiReductionPercent: float
     traceLengthReductionPercent: float
     placementTime: float
+    areaReductionPercent: Optional[float] = None
+    beforeAfter: Optional[BeforeAfterComparison] = None
 
 class ConvergencePoint(BaseModel):
     generation: int
@@ -116,3 +143,71 @@ class OptimizeJobStatus(BaseModel):
     pareto_front: List[OptimizationPoint] = Field(default_factory=list)
     result: Optional[OptimizationData] = None
     error: Optional[str] = None
+
+
+class ProjectState(BaseModel):
+    id: str
+    name: str = "Untitled Project"
+    spec: Optional[CircuitSpec] = None
+    schematic: Optional[SchematicGraph] = None
+    optimization: Optional[OptimizationData] = None
+    currentStage: str = "nlu"
+    stageStatuses: Dict[str, str] = Field(default_factory=lambda: {
+        "nlu": "pending",
+        "schematic": "pending",
+        "layout": "pending",
+    })
+    logs: List[str] = Field(default_factory=list)
+    createdAt: Optional[str] = None
+    updatedAt: Optional[str] = None
+
+
+class ProjectCreateRequest(BaseModel):
+    id: Optional[str] = None
+    name: str = "Untitled Project"
+    spec: Optional[CircuitSpec] = None
+    schematic: Optional[SchematicGraph] = None
+    optimization: Optional[OptimizationData] = None
+    currentStage: Optional[str] = "nlu"
+    stageStatuses: Optional[Dict[str, str]] = None
+    logs: Optional[List[str]] = None
+
+
+class ProjectUpdateRequest(BaseModel):
+    name: Optional[str] = None
+    spec: Optional[CircuitSpec] = None
+    schematic: Optional[SchematicGraph] = None
+    optimization: Optional[OptimizationData] = None
+    currentStage: Optional[str] = None
+    stageStatuses: Optional[Dict[str, str]] = None
+    logs: Optional[List[str]] = None
+
+
+class JobRunRequest(BaseModel):
+    project_id: Optional[str] = None
+    text: Optional[str] = None
+    spec: Optional[CircuitSpec] = None
+    params: Optional[Dict[str, Any]] = None
+    generations: Optional[int] = None
+    pop_size: Optional[int] = None
+    seed: Optional[int] = None
+
+
+class JobStatusResponse(BaseModel):
+    job_id: str
+    project_id: Optional[str] = None
+    stage: str
+    status: str
+    progress: float = 0.0
+    step: str = ""
+    logs: List[str] = Field(default_factory=list)
+    result: Optional[Any] = None
+    error: Optional[str] = None
+    created_at: str
+    updated_at: str
+
+
+class ExportRequest(BaseModel):
+    project_id: Optional[str] = None
+    project: Optional[ProjectState] = None
+

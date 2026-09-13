@@ -216,6 +216,7 @@ class NSGA2Optimizer:
         base_best_fitness = max(ind.fitness.composite_fitness for ind in population)
         base_best_emi = min(ind.fitness.emi_score for ind in population)
         base_best_trace = min(ind.fitness.trace_length_mm for ind in population)
+        base_best_area = min(ind.fitness.board_area_mm2 for ind in population)
 
         for gen in range(1, self.generations + 1):
             t_gen_start = time.time()
@@ -322,8 +323,10 @@ class NSGA2Optimizer:
         # Calculate percentage reductions compared to baseline
         final_emi = best_overall.fitness.emi_score
         final_trace = best_overall.fitness.trace_length_mm
+        final_area = best_overall.fitness.board_area_mm2
         emi_reduction = max(0.0, round(((base_best_emi - final_emi) / max(base_best_emi, 1.0)) * 100.0, 1))
         trace_reduction = max(0.0, round(((base_best_trace - final_trace) / max(base_best_trace, 1.0)) * 100.0, 1))
+        area_reduction = max(0.0, round(((base_best_area - final_area) / max(base_best_area, 1.0)) * 100.0, 1))
 
         # Generate KiCad raw PCB text
         temp_spec = copy.deepcopy(self.circuit_spec)
@@ -337,6 +340,20 @@ class NSGA2Optimizer:
         best_layout_dict = layout_to_pcb_format(self.circuit_spec, best_overall.layout)
         best_layout_dict["rawKicadPcb"] = raw_kicad
 
+        before_after_data = {
+            "beforeEmi": round(float(base_best_emi), 2),
+            "afterEmi": round(float(final_emi), 2),
+            "emiReductionPercent": emi_reduction,
+            "beforeTraceLength": round(float(base_best_trace), 2),
+            "afterTraceLength": round(float(final_trace), 2),
+            "traceLengthReductionPercent": trace_reduction,
+            "beforeArea": round(float(base_best_area), 2),
+            "afterArea": round(float(final_area), 2),
+            "areaReductionPercent": area_reduction,
+            "layoutLatency": round(total_time, 2),
+            "totalLatency": round(total_time, 2)
+        }
+
         optimization_result = {
             "layout": best_layout_dict,
             "paretoFront": final_pareto_points,
@@ -344,7 +361,9 @@ class NSGA2Optimizer:
             "metrics": {
                 "emiReductionPercent": emi_reduction,
                 "traceLengthReductionPercent": trace_reduction,
-                "placementTime": round(total_time, 2)
+                "placementTime": round(total_time, 2),
+                "areaReductionPercent": area_reduction,
+                "beforeAfter": before_after_data
             }
         }
 

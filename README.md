@@ -29,6 +29,85 @@ To learn more about Next.js, take a look at the following resources:
 
 You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
 
+## Project Structure
+
+```text
+.
+├── .dvc/
+├── .dvcignore
+├── .git/
+├── .gitignore
+├── .next/
+├── AGENTS.md
+├── backend/
+│   ├── data/
+│   ├── jobs/
+│   ├── templates/
+│   ├── export_service.py
+│   ├── main.py
+│   ├── models.py
+│   ├── nlp_parser.py
+│   ├── optimization_service.py
+│   ├── orchestration_service.py
+│   ├── projects_service.py
+│   ├── requirements.txt
+│   ├── synthesis.py
+│   ├── test_ato.ato
+│   ├── test_orchestration.py
+│   └── test_synthesis.py
+├── checkpoints/
+│   ├── cnn_calibration_log.json
+│   ├── cnn_metadata.json
+│   ├── cnn_surrogate.pt
+│   ├── gnn_metadata.json
+│   └── gnn_placement.pt
+├── checkpoints.dvc
+├── CLAUDE.md
+├── components.json
+├── context/
+│   ├── architecture.md
+│   └── progress-tracker.md
+├── data/
+│   ├── circuits/
+│   ├── placements/
+│   ├── rendered/
+│   └── simulation/
+├── dvc.lock
+├── dvc.yaml
+├── dvc_storage/
+│   └── files/
+├── eslint.config.mjs
+├── jobs/
+├── next-env.d.ts
+├── next.config.ts
+├── node_modules/
+├── package-lock.json
+├── package.json
+├── pipeline/
+│   ├── __init__.py
+│   ├── params.yaml
+│   ├── cnn/
+│   ├── generators/
+│   ├── gnn/
+│   ├── optimization/
+│   ├── rendering/
+│   ├── simulation/
+│   └── topologies/
+├── postcss.config.mjs
+├── public/
+├── README.md
+├── run_pipeline.py
+├── src/
+│   ├── app/
+│   ├── components/
+│   └── lib/
+├── tsconfig.json
+├── tsconfig.tsbuildinfo
+└── ...
+```
+
+This project combines a Next.js frontend, a Python-based backend and ML pipeline, circuit datasets, model checkpoints, and generated placement/rendering artifacts.
+
 ## Deploy on Vercel
 
 The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.

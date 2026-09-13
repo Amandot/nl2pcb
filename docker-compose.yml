@@ -1,0 +1,90 @@
+version: "3.8"
+
+services:
+  # ============================================================================
+  # 1. NL2PCB FastAPI Orchestration Backend
+  # ============================================================================
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    image: nl2pcb-backend:latest
+    container_name: nl2pcb-backend
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    environment:
+      - PORT=8000
+      - PYTHONUNBUFFERED=1
+      - HUGGINGFACE_HUB_ENABLE_HF_TRANSFER=0
+    volumes:
+      - ./checkpoints:/app/checkpoints
+      - ./backend/data:/app/backend/data
+      - ./data:/app/data
+      - ./jobs:/app/jobs
+    networks:
+      - nl2pcb-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  # ============================================================================
+  # 2. NL2PCB Compute Worker Service (GNN/CNN Optimization & Inference)
+  # ============================================================================
+  worker:
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    image: nl2pcb-worker:latest
+    container_name: nl2pcb-worker
+    restart: unless-stopped
+    command: ["python", "backend/worker.py", "--poll-interval", "2.0"]
+    environment:
+      - PYTHONUNBUFFERED=1
+    volumes:
+      - ./checkpoints:/app/checkpoints
+      - ./backend/data:/app/backend/data
+      - ./data:/app/data
+      - ./jobs:/app/jobs
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks:
+      - nl2pcb-network
+
+  # ============================================================================
+  # 3. NL2PCB Frontend Web Application (Next.js 16 + React 19)
+  # ============================================================================
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile.frontend
+      args:
+        - NEXT_PUBLIC_API_URL=http://localhost:8000
+    image: nl2pcb-frontend:latest
+    container_name: nl2pcb-frontend
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      - PORT=3000
+      - NODE_ENV=production
+      - NEXT_PUBLIC_API_URL=http://localhost:8000
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks:
+      - nl2pcb-network
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:3000/"]
+      interval: 20s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+networks:
+  nl2pcb-network:
+    driver: bridge
