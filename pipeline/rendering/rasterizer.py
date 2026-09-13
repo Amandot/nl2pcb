@@ -13,7 +13,7 @@ import json
 import math
 import argparse
 from pathlib import Path
-from typing import Dict, Any, List, Tuple
+from typing import Dict, Any, List, Tuple, Optional
 import numpy as np
 import cv2
 from PIL import Image
@@ -45,11 +45,11 @@ class LayoutRasterizer:
 
         return mm_to_px, mm_to_dist
 
-    def render(self, circuit: CircuitSpec) -> Tuple[np.ndarray, Image.Image]:
+    def render(self, circuit: CircuitSpec, return_image: bool = True) -> Tuple[np.ndarray, Optional[Image.Image]]:
         """
         Renders the circuit placement into:
         1. Multi-channel array: shape (4, 256, 256) float32 in range [0.0, 1.0]
-        2. Composite RGBA Image for human visualization & inspection
+        2. Composite RGBA Image for human visualization & inspection (if return_image=True)
         """
         bw = circuit.board_width_mm
         bh = circuit.board_height_mm
@@ -171,6 +171,9 @@ class LayoutRasterizer:
 
         # Stack into 4-channel tensor: shape (4, 256, 256) normalized to [0.0, 1.0]
         tensor = np.stack([ch_fcu, ch_bcu, ch_silk, ch_edge], axis=0).astype(np.float32) / 255.0
+
+        if not return_image:
+            return tensor, None
 
         # Build Composite RGBA Visualization for Human Inspection & UI
         # Color mapping:

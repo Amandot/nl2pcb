@@ -20,21 +20,24 @@ except ImportError:
     PCBNEW_AVAILABLE = False
 
 
-def export_to_kicad_pcb(circuit: CircuitSpec, output_filepath: str) -> str:
+def export_to_kicad_pcb(circuit: CircuitSpec, output_filepath: Optional[str] = None) -> str:
     """
-    Exports a placed circuit to a standard KiCad .kicad_pcb file.
-    Uses pcbnew if present, otherwise uses precise S-expression generation.
+    Exports a placed circuit to a standard KiCad .kicad_pcb file or string.
+    Uses pcbnew if present and a filepath is given, otherwise uses precise S-expression generation.
     """
-    out_path = Path(output_filepath)
-    out_path.parent.mkdir(parents=True, exist_ok=True)
+    if output_filepath is not None:
+        out_path = Path(output_filepath)
+        out_path.parent.mkdir(parents=True, exist_ok=True)
 
-    if PCBNEW_AVAILABLE:
-        try:
-            return _export_with_pcbnew(circuit, str(out_path))
-        except Exception as e:
-            print(f"[!] Warning: pcbnew export encountered {e}; falling back to S-expression writer.")
+        if PCBNEW_AVAILABLE:
+            try:
+                return _export_with_pcbnew(circuit, str(out_path))
+            except Exception as e:
+                print(f"[!] Warning: pcbnew export encountered {e}; falling back to S-expression writer.")
 
-    return _export_sexpression_kicad_pcb(circuit, str(out_path))
+        return _export_sexpression_kicad_pcb(circuit, str(out_path))
+    else:
+        return _export_sexpression_kicad_pcb(circuit, None)
 
 
 def _export_with_pcbnew(circuit: CircuitSpec, filepath: str) -> str:
@@ -204,7 +207,9 @@ def _export_sexpression_kicad_pcb(circuit: CircuitSpec, filepath: str) -> str:
     lines.append(")")
     content = "\n".join(lines) + "\n"
 
-    with open(filepath, "w", encoding="utf-8") as f:
-        f.write(content)
+    if filepath is not None:
+        with open(filepath, "w", encoding="utf-8") as f:
+            f.write(content)
+        return filepath
 
-    return filepath
+    return content

@@ -1,0 +1,4 @@
+import BuckConverter from "../../templates/buck.ato"
+
+module Main:
+    circuit = new BuckConverter

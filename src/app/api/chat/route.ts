@@ -5,6 +5,8 @@ import {
   convertToModelMessages,
   type UIMessage,
   type JSONSchema7,
+  tool,
+  jsonSchema,
 } from "ai";
 
 export async function POST(req: Request) {
@@ -53,9 +55,9 @@ export async function POST(req: Request) {
       messages: await convertToModelMessages(messages),
       tools: {
         ...frontendTools(tools ?? {}),
-        parseCircuitRequirements: {
+        parseCircuitRequirements: tool({
           description: "Parses a natural language description of a circuit to generate a structured specification. Use this when the user describes what kind of circuit they want to build.",
-          parameters: {
+          inputSchema: jsonSchema({
             type: "object",
             properties: {
               description: {
@@ -64,7 +66,7 @@ export async function POST(req: Request) {
               }
             },
             required: ["description"]
-          },
+          }),
           execute: async ({ description }: { description: string }) => {
             try {
               // Try to parse the spec
@@ -102,7 +104,7 @@ export async function POST(req: Request) {
               return { success: false, error: err.message };
             }
           }
-        }
+        })
       },
       ...(system === undefined ? {} : { system }),
     });

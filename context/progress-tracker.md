@@ -73,3 +73,132 @@
    - Initialized DVC repository and configured local remote storage (`local_storage`).
    - Defined 4 reproducible pipeline stages in `dvc.yaml` (`generate_circuits`, `generate_placements`, `render_layouts`, `simulate_emi`).
    - Tracked all 1,010 artifact files across dataset and `checkpoints/`. Pushed to DVC cache with `dvc.lock` synchronization.
+
+---
+
+## 📅 Log Entry: September 12, 2026 - 15:30 IST
+
+### 🧠 Phase 4 — GNN Placement Model Implementation (Completed)
+1. **Circuit Graph Representation (`pipeline/gnn/graph_builder.py`)**:
+   - Node feature vector ($D_v = 24$ base, $D_v = 27$ with layout coordinates):
+     - Component type (10-dim one-hot): `[IC, RESISTOR, CAPACITOR, INDUCTOR, DIODE, CONNECTOR, CRYSTAL, SWITCH, LED, OTHER]`
+     - Footprint geometry (4-dim): normalized width, height, footprint area, log aspect ratio
+     - Pin count (1-dim): normalized pin count
+     - Power/signal role (9-dim): `is_ic`, `is_critical_em`, ground pin flag, power pin flag, high-frequency pin flag, sensitive pin flag, and pin role distribution ratios
+     - Candidate layout (3-dim): normalized $[x/W, y/H, \text{rot}/360^\circ]$
+   - Edge feature vector ($D_e = 12$):
+     - Net type (5-dim multi-hot): power, ground, signal, switch/high-frequency, sensitive analog
+     - Interconnection strength (2-dim): shared net count and pin-to-pin connection counts
+     - Electrical parameters (5-dim): high-current flag, high-frequency flag, sensitive flag, normalized current $I_{est}$, and log-normalized operating frequency $f_{sw}/f_{clk}$
+   - Bidirectional PyG `Data` graph generator with board dimensions, component metadata, and netlist clique expansion.
+
+2. **Fast Vectorized Layout Quality Metrics (`pipeline/gnn/metrics.py`)**:
+   - Vectorized HPWL wirelength estimate across all component pins.
+   - 2D grid spatial routing congestion and component density variance.
+   - Exact pairwise component bounding box overlap area and board boundary clearance penalty.
+   - Enclosed polygon switching loop area ($A_{loop}$).
+   - Composite placement quality score $[0, 100]$ (100 = optimal, 0 = severe DRC violation/EMI), calibrated against OpenEMS simulation ground-truth.
+
+3. **GraphSAGE & GAT Architectures (`pipeline/gnn/models.py`)**:
+   - `CircuitGraphSAGE`: Multi-layer GraphSAGE with edge feature projection, LayerNorm, and residual connections.
+   - `CircuitGAT`: Multi-head GATv2 with native edge attribute integration.
+   - `PlacementProposerHead`: Node-level MLP predicting normalized relative coordinates $(\hat{x}_i, \hat{y}_i, \hat{\theta}_i) \in [0, 1]^3$.
+   - `PlacementQualityScorerHead`: Readout with concatenated global mean and max pooling + MLP regression predicting placement quality score $[0, 100]$.
+
+4. **Model Training Pipeline (`pipeline/gnn/dataset.py`, `pipeline/gnn/train.py`)**:
+   - Multi-task training on all 200 Phase 1 placements across 5 topologies.
+   - Reached validation MAE of 13.51 points (out of 100).
+   - Checkpoint persisted to `checkpoints/gnn_placement.pt` (73,668 parameters).
+
+5. **High-Speed Scoring & Proposal Wrappers (`pipeline/gnn/inference.py`)**:
+   - `propose_placement(graph) -> candidate_layout`: Produces candidate placement with spring-repulsion overlap resolution.
+   - `score_placement(graph, layout) -> float`: Evaluates single candidate placement.
+   - `score_placements_batch(graph, layouts) -> List[float]`: Vectorized population evaluation for NSGA-II loop (Phase 6).
+   - **Benchmark performance**: **1,263.7 layout evaluations / second on CPU** (0.79 ms per layout, 79.1 ms per generation of 100 layouts).
+
+6. **Testing & Verification (`pipeline/gnn/test_gnn.py`, `dvc.yaml`)**:
+   - 4 comprehensive unit and performance tests passed.
+   - Added `train_gnn` reproducible stage to `dvc.yaml`.
+
+---
+
+## 📅 Log Entry: September 12, 2026 - 15:50 IST
+
+### 🔬 Phase 5 — CNN EMI/Crosstalk Surrogate Implementation (Completed)
+1. **Compact ResNet-style Surrogate Model (`pipeline/cnn/models.py`)**:
+   - Designed `LayoutResNet` consuming multi-channel 256×256 layout tensors ($F.Cu, B.Cu, F.SilkS, Edge.Cuts$).
+   - 4 residual stages with bottleneck spatial downsampling and AdaptiveAvgPool2d (1.33M parameters).
+   - Multi-task heads:
+     - Primary head: `emi_score` $\in [0, 100]$ (0 = compliant, 100 = severe EMI penalty).
+     - Auxiliary head 1: $E_{rad}$ radiated electric field at 3m CISPR distance ($dB\mu V/m$).
+     - Auxiliary head 2: $S_{21}$ crosstalk transmission coefficient ($dB$).
+   - Monte Carlo Dropout for epistemic uncertainty estimation ($\sigma_{MC}$) to flag out-of-distribution candidate layouts.
+
+2. **Stratified Dataset Splitting & Augmentation (`pipeline/cnn/dataset.py`)**:
+   - Stratified across all 5 reference topologies (`buck`, `boost`, `ldo`, `opamp_filter`, `mcu_board`).
+   - Split into 35 train (70%), 7 validation (14%), and 8 held-out test (16%) layouts.
+   - Augmented training samples using D4 dihedral transformations (horizontal/vertical flips, 90° rotations) and additive noise.
+
+3. **Rigorous Calibration Tracking & Drift Detection (`pipeline/cnn/calibration.py`)**:
+   - `CalibrationTracker`: Evaluates MAE, RMSE, Pearson $r$, $R^2$, and Expected Calibration Error (ECE).
+   - **Held-out Test Performance**:
+     - **Test MAE**: **1.36 points** (out of 100).
+     - **Test RMSE**: **1.69 points**.
+     - **Pearson Correlation ($r$)**: **0.988**.
+     - **Determination ($R^2$)**: **0.966**.
+     - **Expected Calibration Error (ECE)**: **1.044**.
+   - `DriftDetector`: Periodically re-evaluates top optimizer candidates against `OpenEMSSolver`, detects surrogate error drift, and persists history in `checkpoints/cnn_calibration_log.json`.
+
+4. **Fast Inference Wrappers for NSGA-II (`pipeline/cnn/inference.py`)**:
+   - `predict_emi(layout_image) -> float`: Single layout inference from `.npy`, array, `CircuitSpec`, or JSON.
+   - `predict_emi_batch(layout_images) -> List[float]`: Batched tensor inference evaluating optimizer populations in parallel.
+   - `predict_emi_with_uncertainty(layout_image) -> Tuple[float, float]`: Evaluates mean prediction and epistemic confidence.
+   - `predict_emi_detailed(layout_image) -> Dict[str, float]`: Full physical parameters.
+   - **Benchmark throughput**: **32.7 layout tensors / second on CPU** (~980 ms per generation of 32 layouts).
+
+5. **Testing & Pipeline Integration (`pipeline/cnn/test_cnn.py`, `dvc.yaml`)**:
+   - 4 comprehensive unit and calibration tests passed cleanly.
+   - Configured `train_cnn` stage in `dvc.yaml` tracking checkpoints and calibration logs.
+
+---
+
+## 📅 Log Entry: September 12, 2026 - 23:10 IST
+
+### 🧬 Phase 6 — NSGA-II Multi-Objective Optimization Loop (Completed)
+1. **Multi-Objective Fitness Vector (`pipeline/optimization/objectives.py`)**:
+   - Defined 4-objective evaluation vector:
+     - $f_1$: CNN EMI Surrogate Score ($[0, 100]$, minimized).
+     - $f_2$: Estimated HPWL trace length (mm, minimized).
+     - $f_3$: Footprint area utilization ($\text{mm}^2$, minimized).
+     - $f_4$: Inverted GNN placement quality score ($100 - \text{gnn\_score}$, minimized).
+   - Hard DRC penalties for bounding box overlaps and board boundary margin violations.
+   - Pareto dominance relation checks (`dominates(other)`) and composite scalar fitness tracking.
+
+2. **GNN-Informed Genetic Operators (`pipeline/optimization/operators.py`)**:
+   - **Population Initialization**: Seeded with GNN-proposed candidate layout + heuristic physics placements + exploratory mutations.
+   - **Cohesive Functional Sub-circuit Crossover**: Identifies schematic subcircuits (power stage, decoupling loops, feedback networks) and swaps coherent functional groups.
+   - **GNN Attraction Mutation**: Nudges component placement toward GNN-inferred coordinates.
+   - **Net-Spring & EMC Clamping Mutation**: Minimizes wirelength and keeps high $di/dt$ switching loops tightly coupled.
+   - **Spring-Repulsion Clearance Repair**: Resolves physical overlaps and enforces clearance margins.
+
+3. **NSGA-II Engine & Pareto Front Extraction (`pipeline/optimization/nsga2.py`)**:
+   - Fast non-dominated sorting partitioning candidate layouts into Pareto ranks ($F_0, F_1, \dots$).
+   - Crowding distance calculation along the 4D trade-off surface to maintain diversity.
+   - Binary tournament selection using crowded comparison operator.
+   - Generation-by-generation convergence tracking and Pareto front point formatting matching frontend `OptimizationPoint[]` and `OptimizationData`.
+   - KiCad `.kicad_pcb` S-expression board generation for the optimal layout.
+
+4. **FastAPI Endpoints & Server-Sent Events (SSE) Streaming (`backend/main.py`, `backend/optimization_service.py`)**:
+   - `POST /api/optimize/run`: Initiates asynchronous optimization job returning `job_id`.
+   - `GET /api/optimize/status/{job_id}`: Pollable snapshot of job progress, current best fitness, and Pareto front.
+   - `GET /api/optimize/stream/{job_id}`: SSE real-time stream broadcasting generation-by-generation convergence history and Pareto front updates.
+   - TypeScript API client bindings added in `src/lib/api.ts` (`runOptimization`, `getOptimizationStatus`, `getOptimizationStreamUrl`).
+
+5. **Testing & End-to-End Verification (`pipeline/optimization/test_nsga2.py`)**:
+   - Comprehensive test suite validating:
+     - Pareto dominance logic and objective vector trade-offs.
+     - GNN-guided population initialization and mutation constraints.
+     - Multi-generation NSGA-II optimization run and Pareto front output matching TypeScript schema.
+     - FastAPI async job creation and status retrieval endpoints.
+   - **All 4 test suites passed with 100% success**.
+

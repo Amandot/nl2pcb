@@ -33,3 +33,86 @@ class ParseResponse(BaseModel):
 
 class ClarifyResponse(BaseModel):
     question: str
+
+class Node(BaseModel):
+    id: str
+    label: str
+    type: str = ""
+    x: float = 0.0
+    y: float = 0.0
+
+class Edge(BaseModel):
+    id: str
+    source: str
+    target: str
+    source_pin: str = ""
+    target_pin: str = ""
+
+class SchematicGraph(BaseModel):
+    nodes: List[Node] = Field(default_factory=list)
+    edges: List[Edge] = Field(default_factory=list)
+
+class SynthesisJobStatus(BaseModel):
+    job_id: str
+    status: str
+    graph: Optional[SchematicGraph] = None
+    sch_url: Optional[str] = None
+    pcb_url: Optional[str] = None
+
+class PCBComponent3D(BaseModel):
+    id: Optional[str] = None
+    refDes: str
+    type: str
+    x: float
+    y: float
+    rotation: float
+    side: str = "top"
+    footprint: str = "SMD"
+
+class PCBLayout(BaseModel):
+    width: float
+    height: float
+    components: List[PCBComponent3D]
+    rawKicadPcb: Optional[str] = None
+
+class OptimizationPoint(BaseModel):
+    id: str
+    emiScore: float
+    boardArea: float
+    traceLength: float
+    fitness: float
+    layout: PCBLayout
+
+class OptimizationMetrics(BaseModel):
+    emiReductionPercent: float
+    traceLengthReductionPercent: float
+    placementTime: float
+
+class ConvergencePoint(BaseModel):
+    generation: int
+    fitness: float
+
+class OptimizationData(BaseModel):
+    layout: PCBLayout
+    paretoFront: List[OptimizationPoint]
+    convergence: List[ConvergencePoint]
+    metrics: OptimizationMetrics
+
+class OptimizeRunRequest(BaseModel):
+    circuit_id: Optional[str] = None
+    topology: Optional[str] = "buck"
+    spec: Optional[CircuitSpec] = None
+    generations: int = 15
+    pop_size: int = 32
+    seed: int = 42
+
+class OptimizeJobStatus(BaseModel):
+    job_id: str
+    status: str  # pending, running, completed, failed
+    generation: int = 0
+    max_generations: int = 15
+    current_fitness: float = 0.0
+    convergence: List[ConvergencePoint] = Field(default_factory=list)
+    pareto_front: List[OptimizationPoint] = Field(default_factory=list)
+    result: Optional[OptimizationData] = None
+    error: Optional[str] = None
