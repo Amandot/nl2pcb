@@ -33,3 +33,31 @@ stages:
       - pipeline/simulation/openems_solver.py
     outs:
       - data/simulation
+
+  train_gnn:
+    cmd: python -m pipeline.gnn.train --epochs 40 --architecture graphsage
+    deps:
+      - data/circuits
+      - data/placements
+      - data/simulation
+      - pipeline/gnn/graph_builder.py
+      - pipeline/gnn/models.py
+      - pipeline/gnn/dataset.py
+      - pipeline/gnn/train.py
+    outs:
+      - checkpoints/gnn_placement.pt
+      - checkpoints/gnn_metadata.json
+
+  train_cnn:
+    cmd: python -m pipeline.cnn.train --epochs 50 --batch-size 8
+    deps:
+      - data/rendered
+      - data/simulation
+      - pipeline/cnn/models.py
+      - pipeline/cnn/dataset.py
+      - pipeline/cnn/calibration.py
+      - pipeline/cnn/train.py
+    outs:
+      - checkpoints/cnn_surrogate.pt
+      - checkpoints/cnn_metadata.json
+      - checkpoints/cnn_calibration_log.json

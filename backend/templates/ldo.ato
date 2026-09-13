@@ -1,0 +1,27 @@
+module LDO_IC:
+    signal vin
+    signal vout
+    signal gnd
+
+module Capacitor:
+    signal p1
+    signal p2
+
+module LDO:
+    signal vin
+    signal vout
+    signal gnd
+
+    ic = new LDO_IC
+    cin = new Capacitor
+    cout = new Capacitor
+
+    vin ~ ic.vin
+    vin ~ cin.p1
+    cin.p2 ~ gnd
+
+    ic.vout ~ vout
+    vout ~ cout.p1
+    cout.p2 ~ gnd
+
+    ic.gnd ~ gnd

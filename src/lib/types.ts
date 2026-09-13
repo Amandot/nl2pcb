@@ -53,6 +53,30 @@ export interface PCBLayout {
   rawKicadPcb?: string;
 }
 
+export interface BeforeAfterComparison {
+  beforeEmi: number;
+  afterEmi: number;
+  emiReductionPercent: number;
+  beforeTraceLength: number;
+  afterTraceLength: number;
+  traceLengthReductionPercent: number;
+  beforeArea: number;
+  afterArea: number;
+  areaReductionPercent: number;
+  nluLatency?: number;
+  schematicLatency?: number;
+  layoutLatency?: number;
+  totalLatency?: number;
+}
+
+export interface OptimizationMetrics {
+  emiReductionPercent: number;
+  traceLengthReductionPercent: number;
+  placementTime: number;
+  areaReductionPercent?: number;
+  beforeAfter?: BeforeAfterComparison;
+}
+
 export interface OptimizationPoint {
   id: string;
   emiScore: number;
@@ -66,11 +90,7 @@ export interface OptimizationData {
   layout: PCBLayout; // Best layout
   paretoFront: OptimizationPoint[];
   convergence: { generation: number; fitness: number }[];
-  metrics: {
-    emiReductionPercent: number;
-    traceLengthReductionPercent: number;
-    placementTime: number;
-  };
+  metrics: OptimizationMetrics;
 }
 
 export interface ProjectState {

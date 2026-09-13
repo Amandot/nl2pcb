@@ -1,0 +1,377 @@
+{
+  "id": "e3a58dc2-9c6f-4d6c-95d2-29ecc749131c",
+  "name": "Pipeline Stage Test",
+  "spec": {
+    "topology": "buck",
+    "vin": "12V",
+    "vout": "5V",
+    "current": "2A",
+    "frequency": "500kHz",
+    "constraints": [],
+    "packagePreferences": []
+  },
+  "schematic": {
+    "nodes": [
+      {
+        "id": "U1",
+        "label": "U1 (BUCK_500k)",
+        "type": "SOT-23-6",
+        "value": "BUCK_500k",
+        "footprint": "SOT-23-6",
+        "tolerance": null,
+        "position": {
+          "x": 80.0,
+          "y": 80.0
+        },
+        "x": 80.0,
+        "y": 80.0
+      },
+      {
+        "id": "CIN1",
+        "label": "CIN1 (10uF)",
+        "type": "C1206",
+        "value": "10uF",
+        "footprint": "C1206",
+        "tolerance": null,
+        "position": {
+          "x": 200.0,
+          "y": 80.0
+        },
+        "x": 200.0,
+        "y": 80.0
+      },
+      {
+        "id": "CIN2",
+        "label": "CIN2 (100nF)",
+        "type": "C0603",
+        "value": "100nF",
+        "footprint": "C0603",
+        "tolerance": null,
+        "position": {
+          "x": 320.0,
+          "y": 80.0
+        },
+        "x": 320.0,
+        "y": 80.0
+      },
+      {
+        "id": "L1",
+        "label": "L1 (1.5uH)",
+        "type": "L_SMD_6x6",
+        "value": "1.5uH",
+        "footprint": "L_SMD_6x6",
+        "tolerance": null,
+        "position": {
+          "x": 440.0,
+          "y": 80.0
+        },
+        "x": 440.0,
+        "y": 80.0
+      },
+      {
+        "id": "CBOOT",
+        "label": "CBOOT (100nF)",
+        "type": "C0402",
+        "value": "100nF",
+        "footprint": "C0402",
+        "tolerance": null,
+        "position": {
+          "x": 80.0,
+          "y": 170.0
+        },
+        "x": 80.0,
+        "y": 170.0
+      },
+      {
+        "id": "D1",
+        "label": "D1 (B340A)",
+        "type": "D_SMA",
+        "value": "B340A",
+        "footprint": "D_SMA",
+        "tolerance": null,
+        "position": {
+          "x": 200.0,
+          "y": 170.0
+        },
+        "x": 200.0,
+        "y": 170.0
+      },
+      {
+        "id": "COUT1",
+        "label": "COUT1 (10.0uF)",
+        "type": "C1206",
+        "value": "10.0uF",
+        "footprint": "C1206",
+        "tolerance": null,
+        "position": {
+          "x": 320.0,
+          "y": 170.0
+        },
+        "x": 320.0,
+        "y": 170.0
+      },
+      {
+        "id": "COUT2",
+        "label": "COUT2 (100nF)",
+        "type": "C0603",
+        "value": "100nF",
+        "footprint": "C0603",
+        "tolerance": null,
+        "position": {
+          "x": 440.0,
+          "y": 170.0
+        },
+        "x": 440.0,
+        "y": 170.0
+      },
+      {
+        "id": "RFB1",
+        "label": "RFB1 (25.88k)",
+        "type": "R0603",
+        "value": "25.88k",
+        "footprint": "R0603",
+        "tolerance": null,
+        "position": {
+          "x": 80.0,
+          "y": 260.0
+        },
+        "x": 80.0,
+        "y": 260.0
+      },
+      {
+        "id": "RFB2",
+        "label": "RFB2 (10.0k)",
+        "type": "R0603",
+        "value": "10.0k",
+        "footprint": "R0603",
+        "tolerance": null,
+        "position": {
+          "x": 200.0,
+          "y": 260.0
+        },
+        "x": 200.0,
+        "y": 260.0
+      },
+      {
+        "id": "J_IN",
+        "label": "J_IN (VIN_GND)",
+        "type": "CONN_HDR_1x4",
+        "value": "VIN_GND",
+        "footprint": "CONN_HDR_1x4",
+        "tolerance": null,
+        "position": {
+          "x": 320.0,
+          "y": 260.0
+        },
+        "x": 320.0,
+        "y": 260.0
+      },
+      {
+        "id": "J_OUT",
+        "label": "J_OUT (VOUT_GND)",
+        "type": "CONN_HDR_1x4",
+        "value": "VOUT_GND",
+        "footprint": "CONN_HDR_1x4",
+        "tolerance": null,
+        "position": {
+          "x": 440.0,
+          "y": 260.0
+        },
+        "x": 440.0,
+        "y": 260.0
+      }
+    ],
+    "edges": [
+      {
+        "id": "VIN_U1_U1",
+        "source": "U1",
+        "target": "U1",
+        "source_pin": "4",
+        "target_pin": "5",
+        "netName": "VIN"
+      },
+      {
+        "id": "VIN_U1_CIN1",
+        "source": "U1",
+        "target": "CIN1",
+        "source_pin": "4",
+        "target_pin": "1",
+        "netName": "VIN"
+      },
+      {
+        "id": "VIN_U1_CIN2",
+        "source": "U1",
+        "target": "CIN2",
+        "source_pin": "4",
+        "target_pin": "1",
+        "netName": "VIN"
+      },
+      {
+        "id": "VIN_U1_J_IN",
+        "source": "U1",
+        "target": "J_IN",
+        "source_pin": "4",
+        "target_pin": "1",
+        "netName": "VIN"
+      },
+      {
+        "id": "GND_U1_CIN1",
+        "source": "U1",
+        "target": "CIN1",
+        "source_pin": "2",
+        "target_pin": "2",
+        "netName": "GND"
+      },
+      {
+        "id": "GND_U1_CIN2",
+        "source": "U1",
+        "target": "CIN2",
+        "source_pin": "2",
+        "target_pin": "2",
+        "netName": "GND"
+      },
+      {
+        "id": "GND_U1_D1",
+        "source": "U1",
+        "target": "D1",
+        "source_pin": "2",
+        "target_pin": "1",
+        "netName": "GND"
+      },
+      {
+        "id": "GND_U1_COUT1",
+        "source": "U1",
+        "target": "COUT1",
+        "source_pin": "2",
+        "target_pin": "2",
+        "netName": "GND"
+      },
+      {
+        "id": "GND_U1_COUT2",
+        "source": "U1",
+        "target": "COUT2",
+        "source_pin": "2",
+        "target_pin": "2",
+        "netName": "GND"
+      },
+      {
+        "id": "GND_U1_RFB2",
+        "source": "U1",
+        "target": "RFB2",
+        "source_pin": "2",
+        "target_pin": "2",
+        "netName": "GND"
+      },
+      {
+        "id": "GND_U1_J_IN",
+        "source": "U1",
+        "target": "J_IN",
+        "source_pin": "2",
+        "target_pin": "2",
+        "netName": "GND"
+      },
+      {
+        "id": "GND_U1_J_OUT",
+        "source": "U1",
+        "target": "J_OUT",
+        "source_pin": "2",
+        "target_pin": "2",
+        "netName": "GND"
+      },
+      {
+        "id": "SW_U1_L1",
+        "source": "U1",
+        "target": "L1",
+        "source_pin": "6",
+        "target_pin": "1",
+        "netName": "SW"
+      },
+      {
+        "id": "SW_U1_CBOOT",
+        "source": "U1",
+        "target": "CBOOT",
+        "source_pin": "6",
+        "target_pin": "1",
+        "netName": "SW"
+      },
+      {
+        "id": "SW_U1_D1",
+        "source": "U1",
+        "target": "D1",
+        "source_pin": "6",
+        "target_pin": "2",
+        "netName": "SW"
+      },
+      {
+        "id": "BOOT_U1_CBOOT",
+        "source": "U1",
+        "target": "CBOOT",
+        "source_pin": "1",
+        "target_pin": "2",
+        "netName": "BOOT"
+      },
+      {
+        "id": "VOUT_L1_COUT1",
+        "source": "L1",
+        "target": "COUT1",
+        "source_pin": "2",
+        "target_pin": "1",
+        "netName": "VOUT"
+      },
+      {
+        "id": "VOUT_L1_COUT2",
+        "source": "L1",
+        "target": "COUT2",
+        "source_pin": "2",
+        "target_pin": "1",
+        "netName": "VOUT"
+      },
+      {
+        "id": "VOUT_L1_RFB1",
+        "source": "L1",
+        "target": "RFB1",
+        "source_pin": "2",
+        "target_pin": "1",
+        "netName": "VOUT"
+      },
+      {
+        "id": "VOUT_L1_J_OUT",
+        "source": "L1",
+        "target": "J_OUT",
+        "source_pin": "2",
+        "target_pin": "1",
+        "netName": "VOUT"
+      },
+      {
+        "id": "FB_U1_RFB1",
+        "source": "U1",
+        "target": "RFB1",
+        "source_pin": "3",
+        "target_pin": "2",
+        "netName": "FB"
+      },
+      {
+        "id": "FB_U1_RFB2",
+        "source": "U1",
+        "target": "RFB2",
+        "source_pin": "3",
+        "target_pin": "1",
+        "netName": "FB"
+      }
+    ],
+    "rawKicadSch": "(kicad_sch\n  (version 20230121)\n  (generator \"nl2pcb\")\n  (generator_version \"1.0\")\n  (uuid \"b7036774-bc3c-4792-8e16-cc4cc5bdf0b2\")\n  (paper \"A4\")\n  (title_block\n    (title \"Pipeline Stage Test\")\n    (date \"2026-09-13\")\n    (company \"NL2PCB Automated AI Synthesizer\")\n  )\n  (symbol (lib_id \"Device:SOT-23-6\") (at 80.00 80.00 0) (unit 1)\n    (in_bom yes) (on_board yes) (dnp no)\n    (uuid \"64a0dac1-e0b1-4873-a30b-197dc1854421\")\n    (property \"Reference\" \"U1\" (at 80.00 77.00 0) (effects (font (size 1.27 1.27))))\n    (property \"Value\" \"BUCK_500k\" (at 80.00 83.00 0) (effects (font (size 1.27 1.27))))\n    (property \"Footprint\" \"SOT-23-6\" (at 80.00 80.00 0) (effects (font (size 1.27 1.27)) (hide yes)))\n  )\n  (symbol (lib_id \"Device:C1206\") (at 200.00 80.00 0) (unit 1)\n    (in_bom yes) (on_board yes) (dnp no)\n    (uuid \"13f36aa4-ad73-42fb-aad2-31e70c18ab7f\")\n    (property \"Reference\" \"CIN1\" (at 200.00 77.00 0) (effects (font (size 1.27 1.27))))\n    (property \"Value\" \"10uF\" (at 200.00 83.00 0) (effects (font (size 1.27 1.27))))\n    (property \"Footprint\" \"C1206\" (at 200.00 80.00 0) (effects (font (size 1.27 1.27)) (hide yes)))\n  )\n  (symbol (lib_id \"Device:C0603\") (at 320.00 80.00 0) (unit 1)\n    (in_bom yes) (on_board yes) (dnp no)\n    (uuid \"a2d7a9d4-37e7-4dee-bde0-ad0a92cf2cb4\")\n    (property \"Reference\" \"CIN2\" (at 320.00 77.00 0) (effects (font (size 1.27 1.27))))\n    (property \"Value\" \"100nF\" (at 320.00 83.00 0) (effects (font (size 1.27 1.27))))\n    (property \"Footprint\" \"C0603\" (at 320.00 80.00 0) (effects (font (size 1.27 1.27)) (hide yes)))\n  )\n  (symbol (lib_id \"Device:L_SMD_6x6\") (at 440.00 80.00 0) (unit 1)\n    (in_bom yes) (on_board yes) (dnp no)\n    (uuid \"d26acbcb-4945-467f-8462-4cae378e6efc\")\n    (property \"Reference\" \"L1\" (at 440.00 77.00 0) (effects (font (size 1.27 1.27))))\n    (property \"Value\" \"1.5uH\" (at 440.00 83.00 0) (effects (font (size 1.27 1.27))))\n    (property \"Footprint\" \"L_SMD_6x6\" (at 440.00 80.00 0) (effects (font (size 1.27 1.27)) (hide yes)))\n  )\n  (symbol (lib_id \"Device:C0402\") (at 80.00 170.00 0) (unit 1)\n    (in_bom yes) (on_board yes) (dnp no)\n    (uuid \"8cfe9567-5041-4f29-ab02-135ce959b494\")\n    (property \"Reference\" \"CBOOT\" (at 80.00 167.00 0) (effects (font (size 1.27 1.27))))\n    (property \"Value\" \"100nF\" (at 80.00 173.00 0) (effects (font (size 1.27 1.27))))\n    (property \"Footprint\" \"C0402\" (at 80.00 170.00 0) (effects (font (size 1.27 1.27)) (hide yes)))\n  )\n  (symbol (lib_id \"Device:D_SMA\") (at 200.00 170.00 0) (unit 1)\n    (in_bom yes) (on_board yes) (dnp no)\n    (uuid \"455dc915-bf3d-44f1-8027-c42579032018\")\n    (property \"Reference\" \"D1\" (at 200.00 167.00 0) (effects (font (size 1.27 1.27))))\n    (property \"Value\" \"B340A\" (at 200.00 173.00 0) (effects (font (size 1.27 1.27))))\n    (property \"Footprint\" \"D_SMA\" (at 200.00 170.00 0) (effects (font (size 1.27 1.27)) (hide yes)))\n  )\n  (symbol (lib_id \"Device:C1206\") (at 320.00 170.00 0) (unit 1)\n    (in_bom yes) (on_board yes) (dnp no)\n    (uuid \"f945c116-f20c-4af8-a02d-391b5452b366\")\n    (property \"Reference\" \"COUT1\" (at 320.00 167.00 0) (effects (font (size 1.27 1.27))))\n    (property \"Value\" \"10.0uF\" (at 320.00 173.00 0) (effects (font (size 1.27 1.27))))\n    (property \"Footprint\" \"C1206\" (at 320.00 170.00 0) (effects (font (size 1.27 1.27)) (hide yes)))\n  )\n  (symbol (lib_id \"Device:C0603\") (at 440.00 170.00 0) (unit 1)\n    (in_bom yes) (on_board yes) (dnp no)\n    (uuid \"a61be7db-a69a-42cb-aba7-bca123f841b9\")\n    (property \"Reference\" \"COUT2\" (at 440.00 167.00 0) (effects (font (size 1.27 1.27))))\n    (property \"Value\" \"100nF\" (at 440.00 173.00 0) (effects (font (size 1.27 1.27))))\n    (property \"Footprint\" \"C0603\" (at 440.00 170.00 0) (effects (font (size 1.27 1.27)) (hide yes)))\n  )\n  (symbol (lib_id \"Device:R0603\") (at 80.00 260.00 0) (unit 1)\n    (in_bom yes) (on_board yes) (dnp no)\n    (uuid \"39e88fa0-f3e8-4e92-a738-d17c1a6442be\")\n    (property \"Reference\" \"RFB1\" (at 80.00 257.00 0) (effects (font (size 1.27 1.27))))\n    (property \"Value\" \"25.88k\" (at 80.00 263.00 0) (effects (font (size 1.27 1.27))))\n    (property \"Footprint\" \"R0603\" (at 80.00 260.00 0) (effects (font (size 1.27 1.27)) (hide yes)))\n  )\n  (symbol (lib_id \"Device:R0603\") (at 200.00 260.00 0) (unit 1)\n    (in_bom yes) (on_board yes) (dnp no)\n    (uuid \"471a1e14-5fe3-4b05-b4d2-a721e34a8c9c\")\n    (property \"Reference\" \"RFB2\" (at 200.00 257.00 0) (effects (font (size 1.27 1.27))))\n    (property \"Value\" \"10.0k\" (at 200.00 263.00 0) (effects (font (size 1.27 1.27))))\n    (property \"Footprint\" \"R0603\" (at 200.00 260.00 0) (effects (font (size 1.27 1.27)) (hide yes)))\n  )\n  (symbol (lib_id \"Device:CONN_HDR_1x4\") (at 320.00 260.00 0) (unit 1)\n    (in_bom yes) (on_board yes) (dnp no)\n    (uuid \"6cac89f7-cfb4-4340-9fc0-de7f1cb80045\")\n    (property \"Reference\" \"J_IN\" (at 320.00 257.00 0) (effects (font (size 1.27 1.27))))\n    (property \"Value\" \"VIN_GND\" (at 320.00 263.00 0) (effects (font (size 1.27 1.27))))\n    (property \"Footprint\" \"CONN_HDR_1x4\" (at 320.00 260.00 0) (effects (font (size 1.27 1.27)) (hide yes)))\n  )\n  (symbol (lib_id \"Device:CONN_HDR_1x4\") (at 440.00 260.00 0) (unit 1)\n    (in_bom yes) (on_board yes) (dnp no)\n    (uuid \"ab0813c3-204d-4ce2-8dbc-e0aea0646cb7\")\n    (property \"Reference\" \"J_OUT\" (at 440.00 257.00 0) (effects (font (size 1.27 1.27))))\n    (property \"Value\" \"VOUT_GND\" (at 440.00 263.00 0) (effects (font (size 1.27 1.27))))\n    (property \"Footprint\" \"CONN_HDR_1x4\" (at 440.00 260.00 0) (effects (font (size 1.27 1.27)) (hide yes)))\n  )\n  (wire (pts (xy 80.00 80.00) (xy 80.00 80.00)) (stroke (width 0) (type default)) (uuid \"caf2e9ae-221d-4466-8445-7c4009e6f1cc\"))\n  (wire (pts (xy 80.00 80.00) (xy 200.00 80.00)) (stroke (width 0) (type default)) (uuid \"824a0862-83ba-4460-89b5-5addfa3171c4\"))\n  (wire (pts (xy 80.00 80.00) (xy 320.00 80.00)) (stroke (width 0) (type default)) (uuid \"e254a1b9-d83d-45b4-8c98-e81da76f08e6\"))\n  (wire (pts (xy 80.00 80.00) (xy 320.00 260.00)) (stroke (width 0) (type default)) (uuid \"720a05af-74e0-4160-9629-02a50184afdb\"))\n  (wire (pts (xy 80.00 80.00) (xy 200.00 80.00)) (stroke (width 0) (type default)) (uuid \"ab919deb-90e4-4574-809e-61c331a72c24\"))\n  (wire (pts (xy 80.00 80.00) (xy 320.00 80.00)) (stroke (width 0) (type default)) (uuid \"effed913-45eb-4db5-aa89-5aa887864897\"))\n  (wire (pts (xy 80.00 80.00) (xy 200.00 170.00)) (stroke (width 0) (type default)) (uuid \"bd3a6699-214d-458f-aa3f-91f205d96d37\"))\n  (wire (pts (xy 80.00 80.00) (xy 320.00 170.00)) (stroke (width 0) (type default)) (uuid \"b3c8bf45-dc8d-477b-9eb3-811f64b9f28e\"))\n  (wire (pts (xy 80.00 80.00) (xy 440.00 170.00)) (stroke (width 0) (type default)) (uuid \"cb1317c5-76a3-40ae-a334-e5bf6558ee30\"))\n  (wire (pts (xy 80.00 80.00) (xy 200.00 260.00)) (stroke (width 0) (type default)) (uuid \"b6ebe3a1-14a1-42bf-97d8-c2b203052a9a\"))\n  (wire (pts (xy 80.00 80.00) (xy 320.00 260.00)) (stroke (width 0) (type default)) (uuid \"997833d4-5f51-4907-892d-550ee4a8100b\"))\n  (wire (pts (xy 80.00 80.00) (xy 440.00 260.00)) (stroke (width 0) (type default)) (uuid \"280f2bec-c786-439a-b53d-ed360c035862\"))\n  (wire (pts (xy 80.00 80.00) (xy 440.00 80.00)) (stroke (width 0) (type default)) (uuid \"3511fdc2-0c25-4656-aebb-b0367c19a789\"))\n  (wire (pts (xy 80.00 80.00) (xy 80.00 170.00)) (stroke (width 0) (type default)) (uuid \"f6a53fb1-e4f0-4846-81f8-095113c10adb\"))\n  (wire (pts (xy 80.00 80.00) (xy 200.00 170.00)) (stroke (width 0) (type default)) (uuid \"bff49dad-f48d-4501-ae3e-c8e775ce53f8\"))\n  (wire (pts (xy 80.00 80.00) (xy 80.00 170.00)) (stroke (width 0) (type default)) (uuid \"078a8a40-4dbe-41eb-bc8f-f89635cff86d\"))\n  (wire (pts (xy 440.00 80.00) (xy 320.00 170.00)) (stroke (width 0) (type default)) (uuid \"50ed3c95-3a10-4e15-a557-8613e774aec0\"))\n  (wire (pts (xy 440.00 80.00) (xy 440.00 170.00)) (stroke (width 0) (type default)) (uuid \"665a2877-50c7-4349-9efd-726728e7907c\"))\n  (wire (pts (xy 440.00 80.00) (xy 80.00 260.00)) (stroke (width 0) (type default)) (uuid \"4980165e-2f52-478a-bca3-8eb63200607b\"))\n  (wire (pts (xy 440.00 80.00) (xy 440.00 260.00)) (stroke (width 0) (type default)) (uuid \"745256d1-b93e-4713-b358-1ca75f668923\"))\n  (wire (pts (xy 80.00 80.00) (xy 80.00 260.00)) (stroke (width 0) (type default)) (uuid \"09b0448f-6d87-47ed-a84e-f82ec2a9a07b\"))\n  (wire (pts (xy 80.00 80.00) (xy 200.00 260.00)) (stroke (width 0) (type default)) (uuid \"994b0d23-2218-4f41-881d-a7e7cf4ae5b8\"))\n)"
+  },
+  "optimization": null,
+  "currentStage": "schematic",
+  "stageStatuses": {
+    "nlu": "done",
+    "schematic": "done",
+    "layout": "pending"
+  },
+  "logs": [
+    "[2026-09-13T05:31:49.350233+00:00] NLU Stage completed: BUCK spec created.",
+    "[2026-09-13T05:31:49.380585+00:00] Schematic Stage completed: 12 nodes, 22 connections."
+  ],
+  "createdAt": "2026-09-13T05:31:47.792898+00:00",
+  "updatedAt": "2026-09-13T05:31:49.380585+00:00"
+}

@@ -1,0 +1,26 @@
+{
+  "id": "1e97a830-e23f-4cfb-843d-8e4a57a61159",
+  "name": "Pipeline Stage Test",
+  "spec": {
+    "topology": "buck",
+    "vin": "12V",
+    "vout": "5V",
+    "current": "2A",
+    "frequency": "500kHz",
+    "constraints": [],
+    "packagePreferences": []
+  },
+  "schematic": null,
+  "optimization": null,
+  "currentStage": "nlu",
+  "stageStatuses": {
+    "nlu": "done",
+    "schematic": "pending",
+    "layout": "pending"
+  },
+  "logs": [
+    "[2026-09-13T05:15:51.481032+00:00] NLU Stage completed: BUCK spec created."
+  ],
+  "createdAt": "2026-09-13T05:15:49.554097+00:00",
+  "updatedAt": "2026-09-13T05:15:51.481032+00:00"
+}

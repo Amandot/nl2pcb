@@ -1,0 +1,6 @@
+ato-version: ^0.2.69
+paths:
+  src: .
+builds:
+  default:
+    entry: main.ato:Main

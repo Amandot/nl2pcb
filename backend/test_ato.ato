@@ -1,0 +1,12 @@
+module ResistorDivider:
+    signal vin
+    signal vout
+    signal gnd
+
+    r1 = new Resistor
+    r2 = new Resistor
+
+    vin ~ r1.p1
+    r1.p2 ~ vout
+    vout ~ r2.p1
+    r2.p2 ~ gnd

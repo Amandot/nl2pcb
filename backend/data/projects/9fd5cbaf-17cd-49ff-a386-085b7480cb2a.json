@@ -1,0 +1,24 @@
+{
+  "id": "9fd5cbaf-17cd-49ff-a386-085b7480cb2a",
+  "name": "WS Test Project",
+  "spec": {
+    "topology": "buck",
+    "vin": "12V",
+    "vout": "5V",
+    "current": "2A",
+    "frequency": "500kHz",
+    "constraints": [],
+    "packagePreferences": []
+  },
+  "schematic": null,
+  "optimization": null,
+  "currentStage": "nlu",
+  "stageStatuses": {
+    "nlu": "pending",
+    "schematic": "pending",
+    "layout": "pending"
+  },
+  "logs": [],
+  "createdAt": "2026-09-13T05:26:59.959712+00:00",
+  "updatedAt": "2026-09-13T05:26:59.959712+00:00"
+}

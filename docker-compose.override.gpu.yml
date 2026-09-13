@@ -1,0 +1,42 @@
+# ==============================================================================
+# NL2PCB Docker Compose Override: NVIDIA GPU Passthrough for CUDA Acceleration
+# Enables hardware-accelerated GNN training/inference and CNN surrogate evaluation
+#
+# Usage:
+#   docker compose -f docker-compose.yml -f docker-compose.override.gpu.yml up --build
+#
+# Prerequisites:
+#   1. NVIDIA GPU drivers installed on host
+#   2. NVIDIA Container Toolkit (nvidia-docker2 / libnvidia-container)
+#      Ubuntu/Debian: sudo apt-get install -y nvidia-container-toolkit
+#      Windows: Docker Desktop with WSL2 NVIDIA GPU support enabled
+# ==============================================================================
+
+version: "3.8"
+
+services:
+  backend:
+    environment:
+      - NVIDIA_VISIBLE_DEVICES=all
+      - NVIDIA_DRIVER_CAPABILITIES=compute,utility
+      - CUDA_DEVICE_ORDER=PCI_BUS_ID
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+
+  worker:
+    environment:
+      - NVIDIA_VISIBLE_DEVICES=all
+      - NVIDIA_DRIVER_CAPABILITIES=compute,utility
+      - CUDA_DEVICE_ORDER=PCI_BUS_ID
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
