@@ -1,4 +1,4 @@
-import { openai } from "@ai-sdk/openai";
+import { google } from "@ai-sdk/google";
 import { frontendTools } from "@assistant-ui/react-ai-sdk";
 import {
   streamText,
@@ -51,7 +51,7 @@ export async function POST(req: Request) {
     } = JSON.parse(bodyText);
 
     const result = streamText({
-      model: openai("gpt-4o-mini"),
+      model: google("gemini-3.6-flash"),
       messages: await convertToModelMessages(messages),
       tools: {
         ...frontendTools(tools ?? {}),
@@ -79,13 +79,22 @@ export async function POST(req: Request) {
 
               const data = await response.json();
               if (response.ok) {
+                // Gemini NLP may return HTTP 200 with status='clarify' when
+                // the prompt is ambiguous — treat this the same as needsClarification.
+                if (data.status === 'clarify' && data.question) {
+                  return {
+                    success: false,
+                    needsClarification: true,
+                    question: data.question,
+                  };
+                }
                 return {
                   success: true,
                   spec: data.spec,
                   message: "Successfully parsed the specification. You should confirm these details with the user."
                 };
               } else if (response.status === 400 && data.detail && data.detail.includes("Under-confident")) {
-                // If under-confident, get clarification
+                // Legacy fallback path (regex parser)
                 const clarifyRes = await fetch(`${backendUrl}/api/nlp/clarify`, {
                   method: "POST",
                   headers: { "Content-Type": "application/json" },

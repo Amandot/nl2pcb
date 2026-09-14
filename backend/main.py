@@ -39,6 +39,8 @@ from backend.models import (
     ExportRequest,
 )
 from backend.nlp_parser import parse_description, is_under_confident, generate_clarification
+from backend.gemini_nlp_service import GeminiNLPService
+
 from backend.synthesis import create_job as create_synth_job, get_job as get_synth_job, synthesis_worker
 import backend.optimization_service as optimization_service
 import backend.projects_service as projects_service
@@ -319,13 +321,20 @@ class ParseRequest(BaseModel):
 @app.post("/api/nlp/parse", response_model=ParseResponse, tags=["NLP"])
 def parse_text(request: ParseRequest):
     try:
-        raw_dict = parse_description(request.text)
-        if is_under_confident(raw_dict):
-            raise HTTPException(status_code=400, detail="Under-confident parse. Please use /api/nlp/clarify.")
-        spec = CircuitSpec(**raw_dict)
-        return ParseResponse(spec=spec)
-    except ValidationError as ve:
-        raise HTTPException(status_code=422, detail=f"Validation error: {ve.errors()}")
+        result = GeminiNLPService.parse(request.text)
+
+        if result["status"] == "clarify":
+            # Return HTTP 200 with status=clarify so the frontend can render
+            # the question as an assistant chat bubble rather than an error.
+            return ParseResponse(status="clarify", question=result["question"])
+
+        # status == "ok" — validate and return spec
+        try:
+            spec = CircuitSpec(**result["spec"])
+        except (ValidationError, Exception) as ve:
+            raise HTTPException(status_code=422, detail=f"Validation error: {ve}")
+        return ParseResponse(status="ok", spec=spec)
+
     except HTTPException:
         raise
     except Exception as e:
@@ -335,13 +344,11 @@ def parse_text(request: ParseRequest):
 @app.post("/api/nlp/clarify", response_model=ClarifyResponse, tags=["NLP"])
 def clarify_text(request: ParseRequest):
     try:
-        raw_dict = parse_description(request.text)
-        if not is_under_confident(raw_dict):
-            return ClarifyResponse(question="The specification looks complete to me. Are there any other constraints you'd like to add?")
-        question = generate_clarification(raw_dict)
-        return ClarifyResponse(question=question)
+        result = GeminiNLPService.clarify(request.text)
+        return ClarifyResponse(question=result["question"])
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
+
 
 
 class SynthesisGenerateResponse(BaseModel):

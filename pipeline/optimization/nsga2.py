@@ -359,6 +359,7 @@ class NSGA2Optimizer:
             "paretoFront": final_pareto_points,
             "convergence": convergence_history,
             "metrics": {
+                "bestFitness": round(float(best_overall.fitness.composite_fitness), 2),
                 "emiReductionPercent": emi_reduction,
                 "traceLengthReductionPercent": trace_reduction,
                 "placementTime": round(total_time, 2),
