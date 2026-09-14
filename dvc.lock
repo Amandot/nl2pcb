@@ -34,8 +34,8 @@ stages:
       nfiles: 101
     - path: pipeline/generators/kicad_exporter.py
       hash: md5
-      md5: 5db8ff50611d16c6907cc95b81742a80
-      size: 7806
+      md5: d3c41cfdb5e02d2bbf33c3e6aad3d87d
+      size: 8055
     - path: pipeline/generators/placement_generator.py
       hash: md5
       md5: 1eda95e8658504371e42b7c2aecdd772
@@ -57,8 +57,8 @@ stages:
       nfiles: 401
     - path: pipeline/rendering/rasterizer.py
       hash: md5
-      md5: b267b1a335a38ef00d83ecff0af7904c
-      size: 12062
+      md5: 974a3b09fdbd7696762522d434b98bac
+      size: 12194
     outs:
     - path: data/rendered
       hash: md5
@@ -84,3 +84,88 @@ stages:
       md5: be982dd9387a2814cc0643e8aa0d56f1.dir
       size: 103925
       nfiles: 102
+  train_gnn:
+    cmd: python -m pipeline.gnn.train --epochs 40 --architecture graphsage
+    deps:
+    - path: data/circuits
+      hash: md5
+      md5: 18416477c3b1a4202128cd250eeb1916.dir
+      size: 894436
+      nfiles: 101
+    - path: data/placements
+      hash: md5
+      md5: 09d83d8512eb3e4e97fecb0b9906417e.dir
+      size: 5580337
+      nfiles: 401
+    - path: data/simulation
+      hash: md5
+      md5: be982dd9387a2814cc0643e8aa0d56f1.dir
+      size: 103925
+      nfiles: 102
+    - path: pipeline/gnn/dataset.py
+      hash: md5
+      md5: f12890f3ef6b1a509ab1a2d711fdea7f
+      size: 5138
+    - path: pipeline/gnn/graph_builder.py
+      hash: md5
+      md5: 3f87c3ff96b00d97d3b67fc6e5aa6831
+      size: 15024
+    - path: pipeline/gnn/models.py
+      hash: md5
+      md5: 2b0f6866a30991b8f7bf56a1c3220b2f
+      size: 9176
+    - path: pipeline/gnn/train.py
+      hash: md5
+      md5: 388334977d0bf186415eb24623e06968
+      size: 8705
+    outs:
+    - path: checkpoints/gnn_metadata.json
+      hash: md5
+      md5: 0f1c65b98211075a8dc4f26397a668b6
+      size: 5366
+    - path: checkpoints/gnn_placement.pt
+      hash: md5
+      md5: 93605461a145127860488bc46190e69d
+      size: 318139
+  train_cnn:
+    cmd: python -m pipeline.cnn.train --epochs 50 --batch-size 8
+    deps:
+    - path: data/rendered
+      hash: md5
+      md5: 1adb0ade25921c61aba548d04144fb80.dir
+      size: 210434882
+      nfiles: 401
+    - path: data/simulation
+      hash: md5
+      md5: be982dd9387a2814cc0643e8aa0d56f1.dir
+      size: 103925
+      nfiles: 102
+    - path: pipeline/cnn/calibration.py
+      hash: md5
+      md5: 0de95233ca036709ef0d83436787512c
+      size: 9058
+    - path: pipeline/cnn/dataset.py
+      hash: md5
+      md5: 4bc43fa7c231259aace38c4dbeabae06
+      size: 5332
+    - path: pipeline/cnn/models.py
+      hash: md5
+      md5: 3433d5a4287e05051995645e4aad971b
+      size: 7082
+    - path: pipeline/cnn/train.py
+      hash: md5
+      md5: 6a4d18bebe24b39fc280d72d9e7655ab
+      size: 8394
+    outs:
+    - path: checkpoints/cnn_calibration_log.json
+      hash: md5
+      md5: e828016e47fa5f9ef05f1f31caae9a10
+      size: 6635
+    - path: checkpoints/cnn_metadata.json
+      hash: md5
+      md5: 39fb831c787fb808972866ec4b33dbfd
+      size: 8234
+    - path: checkpoints/cnn_surrogate.pt
+      hash: md5
+      md5: 5df1c1c86141077f52ee0449fd92e180
+      size: 5378163

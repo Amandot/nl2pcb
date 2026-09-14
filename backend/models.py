@@ -29,10 +29,14 @@ class CircuitSpec(BaseModel):
         return self
 
 class ParseResponse(BaseModel):
-    spec: CircuitSpec
+    status: str = "ok"
+    spec: Optional[CircuitSpec] = None
+    question: Optional[str] = None
+
 
 class ClarifyResponse(BaseModel):
     question: str
+
 
 class NodePosition(BaseModel):
     x: float = 0.0

@@ -1,115 +1,90 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# NL2PCB: Natural Language to Printed Circuit Board
 
-## Getting Started
-
-First, run the development server:
-
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
-
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
-
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
-
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+This project combines a Next.js frontend, a Python-based FastAPI backend, and an ML pipeline to generate manufacturable, EMC-optimized PCBs from natural language specifications.
 
 ## Project Structure
 
 ```text
 .
-├── .dvc/
-├── .dvcignore
-├── .git/
-├── .gitignore
-├── .next/
-├── AGENTS.md
-├── backend/
-│   ├── data/
-│   ├── jobs/
-│   ├── templates/
-│   ├── export_service.py
-│   ├── main.py
-│   ├── models.py
-│   ├── nlp_parser.py
-│   ├── optimization_service.py
-│   ├── orchestration_service.py
-│   ├── projects_service.py
-│   ├── requirements.txt
-│   ├── synthesis.py
-│   ├── test_ato.ato
-│   ├── test_orchestration.py
-│   └── test_synthesis.py
-├── checkpoints/
-│   ├── cnn_calibration_log.json
-│   ├── cnn_metadata.json
-│   ├── cnn_surrogate.pt
-│   ├── gnn_metadata.json
-│   └── gnn_placement.pt
-├── checkpoints.dvc
-├── CLAUDE.md
-├── components.json
-├── context/
-│   ├── architecture.md
-│   └── progress-tracker.md
-├── data/
-│   ├── circuits/
-│   ├── placements/
-│   ├── rendered/
-│   └── simulation/
-├── dvc.lock
-├── dvc.yaml
-├── dvc_storage/
-│   └── files/
-├── eslint.config.mjs
-├── jobs/
-├── next-env.d.ts
-├── next.config.ts
-├── node_modules/
-├── package-lock.json
-├── package.json
-├── pipeline/
-│   ├── __init__.py
-│   ├── params.yaml
-│   ├── cnn/
-│   ├── generators/
-│   ├── gnn/
-│   ├── optimization/
-│   ├── rendering/
-│   ├── simulation/
-│   └── topologies/
-├── postcss.config.mjs
-├── public/
-├── README.md
-├── run_pipeline.py
-├── src/
-│   ├── app/
-│   ├── components/
-│   └── lib/
-├── tsconfig.json
-├── tsconfig.tsbuildinfo
-└── ...
+├── backend/          # FastAPI server, ML workers, and orchestration logic
+├── pipeline/         # Core ML algorithms (GNN placement, CNN surrogate scoring, NSGA-II)
+├── src/              # Next.js frontend (App Router, UI components, Chat interface)
+├── data/             # Circuit datasets and artifacts
+├── checkpoints/      # Pre-trained model weights
+├── docker-compose.yml# Container orchestration
+└── package.json      # Frontend dependencies
 ```
 
-This project combines a Next.js frontend, a Python-based backend and ML pipeline, circuit datasets, model checkpoints, and generated placement/rendering artifacts.
+## Prerequisites
 
-## Deploy on Vercel
+Before running the project, make sure you have the following installed:
+- [Node.js](https://nodejs.org/) (v18+)
+- [Python](https://www.python.org/) (3.10+)
+- [Docker](https://www.docker.com/) (Optional, but recommended for production deployment)
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+### API Keys Setup
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+This project uses the Gemini AI SDK for both the frontend assistant and backend NLP parsing. You need to configure your Gemini API key in two places.
+
+1. **Backend Environment**
+   Create a `.env` file in the `backend/` directory:
+   ```bash
+   # backend/.env
+   GEMINI_API_KEY=your_gemini_api_key_here
+   ```
+
+2. **Frontend Environment**
+   Create a `.env.local` file in the root directory:
+   ```bash
+   # .env.local
+   GEMINI_API_KEY=your_gemini_api_key_here
+   GOOGLE_GENERATIVE_AI_API_KEY=your_gemini_api_key_here
+   ```
+
+## How to Run (Local Development)
+
+To run the project in development mode, you need to start the frontend, backend, and background worker.
+
+### 1. Start the Backend Server
+Open a terminal, install the dependencies, and start the FastAPI server:
+```bash
+pip install -r backend/requirements.txt
+python -m uvicorn backend.main:app --reload --host 0.0.0.0 --port 8000
+```
+The backend will run on `http://localhost:8000`.
+
+### 2. Start the Backend Worker
+The background worker is required for the ML layout and optimization tasks (NSGA-II). Open a new terminal:
+```bash
+python backend/worker.py
+```
+
+### 3. Start the Frontend Application
+Open a third terminal, install the Node packages, and start the Next.js dev server:
+```bash
+npm install
+npm run dev
+```
+Open [http://localhost:3000](http://localhost:3000) with your browser to access the NL2PCB interface.
+
+---
+
+## How to Run (Docker)
+
+If you prefer to run the entire stack using Docker Compose without installing local dependencies:
+
+```bash
+docker-compose up --build
+```
+
+This will spin up three containers:
+- `nl2pcb-backend`: The FastAPI orchestration server (Port 8000).
+- `nl2pcb-worker`: The compute worker service.
+- `nl2pcb-frontend`: The Next.js web application (Port 3000).
+
+Once the containers are running, navigate to [http://localhost:3000](http://localhost:3000).
+
+## Learn More
+
+- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
+- [FastAPI Documentation](https://fastapi.tiangolo.com/) - learn about FastAPI framework.

@@ -17,6 +17,8 @@ services:
       - PORT=8000
       - PYTHONUNBUFFERED=1
       - HUGGINGFACE_HUB_ENABLE_HF_TRANSFER=0
+    env_file:
+      - backend/.env
     volumes:
       - ./checkpoints:/app/checkpoints
       - ./backend/data:/app/backend/data
@@ -44,6 +46,8 @@ services:
     command: ["python", "backend/worker.py", "--poll-interval", "2.0"]
     environment:
       - PYTHONUNBUFFERED=1
+    env_file:
+      - backend/.env
     volumes:
       - ./checkpoints:/app/checkpoints
       - ./backend/data:/app/backend/data

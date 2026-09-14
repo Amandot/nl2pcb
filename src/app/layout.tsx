@@ -27,7 +27,7 @@ export default function RootLayout({
       lang="en"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased dark`}
     >
-      <body className="min-h-screen flex flex-col font-sans bg-background text-foreground">{children}</body>
+      <body suppressHydrationWarning className="min-h-screen flex flex-col font-sans bg-background text-foreground">{children}</body>
     </html>
   );
 }

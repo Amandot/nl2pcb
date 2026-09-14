@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from 'react';
+import dynamic from 'next/dynamic';
 import { useAppStore, useActiveProject, WorkspaceTab } from '@/lib/store';
 import {
   FileText,
@@ -22,6 +23,21 @@ import {
   Gauge,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
+import type { PlacedComponent } from '@/components/workspace/PCBViewer3D';
+
+// Dynamically imported with SSR disabled — Three.js requires browser globals.
+// ssr:false is valid here because Workspace.tsx is a Client Component ('use client').
+const PCBViewer3D = dynamic(
+  () => import('@/components/workspace/PCBViewer3D'),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="flex-1 flex items-center justify-center bg-black text-zinc-600 text-xs font-mono">
+        Loading 3D viewer…
+      </div>
+    ),
+  }
+);
 
 // =========================================================================
 // 1. Spec View
@@ -265,6 +281,8 @@ function SchematicView() {
 function PcbView() {
   const activeProject = useActiveProject();
   const runStage = useAppStore((state) => state.runStage);
+  const selectedComponentId = useAppStore((state) => state.selectedComponentId);
+  const setSelectedComponentId = useAppStore((state) => state.setSelectedComponentId);
   const layout = activeProject.optimization?.layout;
 
   if (!layout) {
@@ -282,11 +300,23 @@ function PcbView() {
           className="flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-medium transition-colors shadow-sm"
         >
           <Play className="w-3.5 h-3.5 fill-current" />
-          <span>Run Layout & Placement Optimization</span>
+          <span>Run Layout &amp; Placement Optimization</span>
         </button>
       </div>
     );
   }
+
+  // Map PCBComponent3D → PlacedComponent (viewer's shape)
+  const placedComponents: PlacedComponent[] = layout.components.map((c) => ({
+    id: c.id ?? c.refDes,
+    refDes: c.refDes,
+    type: c.type,
+    x: c.x,
+    y: c.y,
+    rotation: c.rotation,
+    layer: (c.side?.toUpperCase() === 'BOTTOM' ? 'BOTTOM' : 'TOP') as 'TOP' | 'BOTTOM',
+    footprint: c.footprint,
+  }));
 
   return (
     <div className="flex-1 flex flex-col overflow-hidden">
@@ -294,45 +324,35 @@ function PcbView() {
       <div className="px-6 py-4 border-b border-zinc-800 flex items-center justify-between shrink-0 bg-zinc-950/40">
         <div>
           <span className="text-[11px] font-mono uppercase tracking-wider text-purple-400">
-            Physical Board Geometry
+            Physical Board Geometry · 3D View
           </span>
           <h2 className="text-base font-semibold text-zinc-100">
             Board Dimensions: {layout.width} mm × {layout.height} mm ({layout.components.length} Placed Components)
           </h2>
         </div>
+        {selectedComponentId && (
+          <button
+            onClick={() => setSelectedComponentId(null)}
+            className="text-xs text-zinc-500 hover:text-zinc-300 font-mono transition-colors"
+          >
+            ✕ Deselect
+          </button>
+        )}
       </div>
 
-      {/* 2D Representation Canvas */}
-      <div className="flex-1 overflow-y-auto p-6 flex flex-col gap-6">
-        <div className="w-full h-72 rounded-lg border border-zinc-800 bg-zinc-950 relative overflow-hidden flex items-center justify-center p-4">
-          <div
-            className="relative border-2 border-emerald-500/60 bg-emerald-950/10 rounded shadow-2xl"
-            style={{
-              width: `${Math.min(layout.width * 6, 480)}px`,
-              height: `${Math.min(layout.height * 6, 260)}px`,
-            }}
-          >
-            <div className="absolute top-2 left-2 text-[10px] font-mono text-emerald-400/80">
-              FR4 • 2-Layer • 1.6mm
-            </div>
-            {layout.components.map((c) => {
-              const leftPct = Math.max(5, Math.min(90, (c.x / layout.width) * 100));
-              const topPct = Math.max(5, Math.min(90, (c.y / layout.height) * 100));
-              return (
-                <div
-                  key={c.id}
-                  className="absolute p-1 rounded bg-zinc-800/90 border border-zinc-600 text-[10px] font-mono text-zinc-200 flex flex-col items-center justify-center transform -translate-x-1/2 -translate-y-1/2 shadow-md hover:border-indigo-400 hover:scale-110 transition-all cursor-pointer"
-                  style={{ left: `${leftPct}%`, top: `${topPct}%` }}
-                  title={`${c.refDes} (${c.footprint}): x=${c.x.toFixed(1)}, y=${c.y.toFixed(1)}, rot=${c.rotation}°`}
-                >
-                  <span className="font-bold text-indigo-300">{c.refDes}</span>
-                </div>
-              );
-            })}
-          </div>
-        </div>
+      {/* 3D Canvas */}
+      <div className="w-full h-72 shrink-0 bg-black">
+        <PCBViewer3D
+          components={placedComponents}
+          boardWidthMm={layout.width}
+          boardHeightMm={layout.height}
+          selectedId={selectedComponentId}
+          onSelect={setSelectedComponentId}
+        />
+      </div>
 
-        {/* Component Table */}
+      {/* Component Table */}
+      <div className="flex-1 overflow-y-auto p-6">
         <div className="rounded-lg border border-zinc-800 overflow-hidden">
           <div className="px-4 py-2 bg-zinc-900/80 border-b border-zinc-800 text-xs font-semibold text-zinc-300 uppercase tracking-wider font-mono">
             Optimized Component Placement Coordinates
@@ -349,16 +369,30 @@ function PcbView() {
               </tr>
             </thead>
             <tbody className="divide-y divide-zinc-800/60 font-mono text-zinc-300">
-              {layout.components.map((c) => (
-                <tr key={c.id} className="hover:bg-zinc-900/40">
-                  <td className="px-4 py-2 font-semibold text-indigo-400">{c.refDes}</td>
-                  <td className="px-4 py-2 text-zinc-400">{c.footprint}</td>
-                  <td className="px-4 py-2">{c.x.toFixed(2)}</td>
-                  <td className="px-4 py-2">{c.y.toFixed(2)}</td>
-                  <td className="px-4 py-2">{c.rotation}°</td>
-                  <td className="px-4 py-2 uppercase text-zinc-500">{c.side}</td>
-                </tr>
-              ))}
+              {layout.components.map((c) => {
+                const cId = c.id ?? c.refDes;
+                const isSelected = selectedComponentId === cId;
+                return (
+                  <tr
+                    key={cId}
+                    onClick={() => setSelectedComponentId(isSelected ? null : cId)}
+                    className={`cursor-pointer transition-colors ${
+                      isSelected
+                        ? 'bg-indigo-950/60 ring-1 ring-indigo-500/40'
+                        : 'hover:bg-zinc-900/40'
+                    }`}
+                  >
+                    <td className={`px-4 py-2 font-semibold ${isSelected ? 'text-indigo-300' : 'text-indigo-400'}`}>
+                      {c.refDes}
+                    </td>
+                    <td className="px-4 py-2 text-zinc-400">{c.footprint}</td>
+                    <td className="px-4 py-2">{c.x.toFixed(2)}</td>
+                    <td className="px-4 py-2">{c.y.toFixed(2)}</td>
+                    <td className="px-4 py-2">{c.rotation}°</td>
+                    <td className="px-4 py-2 uppercase text-zinc-500">{c.side}</td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
@@ -366,6 +400,7 @@ function PcbView() {
     </div>
   );
 }
+
 
 // =========================================================================
 // 4. Optimization Dashboard
