@@ -14,11 +14,10 @@ import {
   RotateCcw,
   Sparkles,
   ChevronDown,
-  Check,
   Loader2,
 } from 'lucide-react';
 import { PipelineStage, StageStatus } from '@/lib/types';
-import { getExportUrl, exportProject, ExportFormat } from '@/lib/api/mockClient';
+import { exportProject, ExportFormat } from '@/lib/api/mockClient';
 
 const REFERENCE_EXAMPLES = [
   {
@@ -52,6 +51,84 @@ const REFERENCE_EXAMPLES = [
     desc: 'Dual-core ARM Cortex-M0+ (12MHz crystal, USB-C, decoupling)',
   },
 ];
+
+function StatusIcon({
+  status,
+  progress,
+}: {
+  status: StageStatus;
+  progress: number;
+}) {
+  switch (status) {
+    case 'done':
+      return (
+        <div className="w-2 h-2 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.6)]" />
+      );
+    case 'running':
+      return (
+        <div className="flex items-center gap-1">
+          <Loader2 className="w-3 h-3 text-amber-400 animate-spin" />
+          <span className="text-[10px] font-mono text-amber-400">
+            {Math.round(progress * 100)}%
+          </span>
+        </div>
+      );
+    case 'error':
+      return (
+        <div className="w-2 h-2 rounded-full bg-red-500 shadow-[0_0_8px_rgba(239,68,68,0.7)] animate-pulse" />
+      );
+    default:
+      return <div className="w-2 h-2 rounded-full bg-zinc-600" />;
+  }
+}
+
+function StageIndicator({
+  stage,
+  label,
+  num,
+  status,
+  isCurrent,
+  progress,
+  step,
+  onRunStage,
+}: {
+  stage: PipelineStage;
+  label: string;
+  num: string;
+  status: StageStatus;
+  isCurrent: boolean;
+  progress: number;
+  step: string;
+  onRunStage: (stage: PipelineStage) => void;
+}) {
+  const handleStageClick = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (status !== 'running') {
+      onRunStage(stage);
+    }
+  };
+
+  return (
+    <button
+      onClick={handleStageClick}
+      title={`${label}: ${status.toUpperCase()}${step ? ` (${step})` : ''}. Click to run.`}
+      className={`group flex items-center gap-2 px-2.5 py-1 rounded-md text-xs transition-all ${
+        isCurrent
+          ? 'bg-zinc-800 text-zinc-100 shadow-sm'
+          : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/50'
+      } ${status === 'error' ? 'border border-red-500/40 bg-red-950/20' : ''}`}
+    >
+      <span className="font-mono text-[10px] opacity-60">{num}</span>
+      <span className="font-medium whitespace-nowrap">{label}</span>
+      <StatusIcon status={status} progress={progress} />
+      {status === 'error' && (
+        <span className="flex items-center text-[10px] text-red-400 gap-0.5 hover:underline font-mono">
+          <RotateCcw className="w-2.5 h-2.5" /> Retry
+        </span>
+      )}
+    </button>
+  );
+}
 
 export function TopBar() {
   const activeProject = useActiveProject();
@@ -129,7 +206,7 @@ export function TopBar() {
       window.URL.revokeObjectURL(url);
       document.body.removeChild(a);
       setIsExportMenuOpen(false);
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Export download failed:', err);
     } finally {
       setIsExporting(null);
@@ -139,79 +216,6 @@ export function TopBar() {
   const isAnyStageRunning = Object.values(activeProject.stageStatuses).some(
     (s) => s === 'running'
   );
-
-  const StatusIcon = ({
-    status,
-    progress,
-  }: {
-    status: StageStatus;
-    progress: number;
-  }) => {
-    switch (status) {
-      case 'done':
-        return (
-          <div className="w-2 h-2 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.6)]" />
-        );
-      case 'running':
-        return (
-          <div className="flex items-center gap-1">
-            <Loader2 className="w-3 h-3 text-amber-400 animate-spin" />
-            <span className="text-[10px] font-mono text-amber-400">
-              {Math.round(progress * 100)}%
-            </span>
-          </div>
-        );
-      case 'error':
-        return (
-          <div className="w-2 h-2 rounded-full bg-red-500 shadow-[0_0_8px_rgba(239,68,68,0.7)] animate-pulse" />
-        );
-      default:
-        return <div className="w-2 h-2 rounded-full bg-zinc-600" />;
-    }
-  };
-
-  const StageIndicator = ({
-    stage,
-    label,
-    num,
-  }: {
-    stage: PipelineStage;
-    label: string;
-    num: string;
-  }) => {
-    const status = activeProject.stageStatuses[stage];
-    const isCurrent = activeProject.currentStage === stage;
-    const progress = stageProgress[stage] || 0;
-    const step = stageStep[stage] || '';
-
-    const handleStageClick = (e: React.MouseEvent) => {
-      e.stopPropagation();
-      if (status !== 'running') {
-        runStage(stage);
-      }
-    };
-
-    return (
-      <button
-        onClick={handleStageClick}
-        title={`${label}: ${status.toUpperCase()}${step ? ` (${step})` : ''}. Click to run.`}
-        className={`group flex items-center gap-2 px-2.5 py-1 rounded-md text-xs transition-all ${
-          isCurrent
-            ? 'bg-zinc-800 text-zinc-100 shadow-sm'
-            : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/50'
-        } ${status === 'error' ? 'border border-red-500/40 bg-red-950/20' : ''}`}
-      >
-        <span className="font-mono text-[10px] opacity-60">{num}</span>
-        <span className="font-medium whitespace-nowrap">{label}</span>
-        <StatusIcon status={status} progress={progress} />
-        {status === 'error' && (
-          <span className="flex items-center text-[10px] text-red-400 gap-0.5 hover:underline font-mono">
-            <RotateCcw className="w-2.5 h-2.5" /> Retry
-          </span>
-        )}
-      </button>
-    );
-  };
 
   return (
     <header className="h-14 border-b border-zinc-800 bg-zinc-950 flex items-center justify-between px-4 shrink-0 select-none">
@@ -311,11 +315,38 @@ export function TopBar() {
 
       {/* Center: Live Pipeline Tracker (Phase 8 Requirement 2) */}
       <div className="flex items-center gap-1.5 bg-zinc-900/70 p-1 rounded-lg border border-zinc-800/80 shadow-inner">
-        <StageIndicator stage="nlu" label="NLU Spec" num="01" />
+        <StageIndicator
+          stage="nlu"
+          label="NLU Spec"
+          num="01"
+          status={activeProject.stageStatuses.nlu}
+          isCurrent={activeProject.currentStage === 'nlu'}
+          progress={stageProgress.nlu || 0}
+          step={stageStep.nlu || ''}
+          onRunStage={runStage}
+        />
         <div className="w-3 h-px bg-zinc-800" />
-        <StageIndicator stage="schematic" label="Schematic" num="02" />
+        <StageIndicator
+          stage="schematic"
+          label="Schematic"
+          num="02"
+          status={activeProject.stageStatuses.schematic}
+          isCurrent={activeProject.currentStage === 'schematic'}
+          progress={stageProgress.schematic || 0}
+          step={stageStep.schematic || ''}
+          onRunStage={runStage}
+        />
         <div className="w-3 h-px bg-zinc-800" />
-        <StageIndicator stage="layout" label="Layout & EMI" num="03" />
+        <StageIndicator
+          stage="layout"
+          label="Layout & EMI"
+          num="03"
+          status={activeProject.stageStatuses.layout}
+          isCurrent={activeProject.currentStage === 'layout'}
+          progress={stageProgress.layout || 0}
+          step={stageStep.layout || ''}
+          onRunStage={runStage}
+        />
 
         <div className="w-px h-5 bg-zinc-800 mx-0.5" />
 

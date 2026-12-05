@@ -20,6 +20,29 @@ except ImportError:
     PCBNEW_AVAILABLE = False
 
 
+def get_realistic_footprint(refdes: str, original_fp: str) -> str:
+    """Provides a realistic KiCad footprint based on reference designator for 3D rendering."""
+    if original_fp and ":" in original_fp:
+        return original_fp
+    
+    if refdes.startswith("U") or refdes.startswith("IC"):
+        return "Package_SO:SOIC-8_3.9x4.9mm_P1.27mm"
+    elif refdes.startswith("C"):
+        return "Capacitor_SMD:C_0805_2012Metric"
+    elif refdes.startswith("R"):
+        return "Resistor_SMD:R_0805_2012Metric"
+    elif refdes.startswith("L"):
+        return "Inductor_SMD:L_1008_2520Metric"
+    elif refdes.startswith("D"):
+        return "Diode_SMD:D_SMA"
+    elif refdes.startswith("Q"):
+        return "Package_TO_SOT_SMD:SOT-23"
+    elif refdes.startswith("J") or refdes.startswith("P"):
+        return "Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical"
+    
+    return "Package_SO:SOIC-8_3.9x4.9mm_P1.27mm"
+
+
 def export_to_kicad_pcb(circuit: CircuitSpec, output_filepath: Optional[str] = None) -> str:
     """
     Exports a placed circuit to a standard KiCad .kicad_pcb file or string.
@@ -69,6 +92,10 @@ def _export_with_pcbnew(circuit: CircuitSpec, filepath: str) -> str:
     # Add Footprints
     for refdes, comp in circuit.components.items():
         fp = pcbnew.FOOTPRINT(board)
+        fp_id_str = get_realistic_footprint(refdes, comp.footprint)
+        if ":" in fp_id_str:
+            lib_name, fp_name = fp_id_str.split(":", 1)
+            fp.SetFPID(pcbnew.LIB_ID(lib_name, fp_name))
         fp.SetReference(refdes)
         fp.SetValue(comp.value)
         fp.SetPosition(pcbnew.VECTOR2I(pcbnew.FromMM(comp.x), pcbnew.FromMM(comp.y)))
@@ -152,7 +179,8 @@ def _export_sexpression_kicad_pcb(circuit: CircuitSpec, filepath: str) -> str:
         cy = comp.y
         rot = comp.rotation
 
-        lines.append(f"  (footprint \"{comp.footprint}\" (layer \"F.Cu\")")
+        real_fp = get_realistic_footprint(refdes, comp.footprint)
+        lines.append(f"  (footprint \"{real_fp}\" (layer \"F.Cu\")")
         lines.append(f"    (at {cx:.3f} {cy:.3f} {rot:.1f})")
         lines.append(f"    (descr \"{comp.description}\")")
         lines.append(f"    (property \"Reference\" \"{refdes}\" (at 0 {-comp.height_mm/2 - 1.0:.2f} 0) (layer \"F.SilkS\") (effects (font (size 0.8 0.8) (thickness 0.12))))")

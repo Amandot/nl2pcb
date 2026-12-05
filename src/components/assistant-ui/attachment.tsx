@@ -3,6 +3,7 @@
 import {
   type PropsWithChildren,
   useEffect,
+  useMemo,
   useState,
   type FC,
   isValidElement,
@@ -39,23 +40,19 @@ import { TooltipIconButton } from "@/components/assistant-ui/tooltip-icon-button
 import { cn } from "@/lib/utils";
 
 const useFileSrc = (file: File | undefined) => {
-  const [src, setSrc] = useState<string | undefined>(undefined);
+  const objectUrl = useMemo(
+    () => (file ? URL.createObjectURL(file) : undefined),
+    [file],
+  );
 
   useEffect(() => {
-    if (!file) {
-      setSrc(undefined);
-      return;
-    }
-
-    const objectUrl = URL.createObjectURL(file);
-    setSrc(objectUrl);
-
+    if (!objectUrl) return;
     return () => {
       URL.revokeObjectURL(objectUrl);
     };
-  }, [file]);
+  }, [objectUrl]);
 
-  return src;
+  return objectUrl;
 };
 
 const useAttachmentSrc = () => {

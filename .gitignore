@@ -42,3 +42,18 @@ next-env.d.ts
 /checkpoints
 /data
 /dvc_storage
+
+# python & virtual environments
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+venv/
+.venv/
+backend/.venv/
+
+# runtime jobs & generated project files
+/jobs/
+backend/jobs/
+backend/data/projects/*.json
+!backend/data/projects/default-project.json

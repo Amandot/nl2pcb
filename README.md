@@ -53,8 +53,8 @@ python -m uvicorn backend.main:app --reload --host 0.0.0.0 --port 8000
 ```
 The backend will run on `http://localhost:8000`.
 
-### 2. Start the Backend Worker
-The background worker is required for the ML layout and optimization tasks (NSGA-II). Open a new terminal:
+### 2. Start the Backend Worker (Optional Health Monitor)
+The current worker process publishes a heartbeat and reports the available compute device. The FastAPI server currently executes the NLU, schematic, GNN placement, and NSGA-II layout stages when jobs are submitted, so this process is not a separate pipeline executor. Open a new terminal if you want the worker heartbeat running:
 ```bash
 python backend/worker.py
 ```
@@ -66,6 +66,8 @@ npm install
 npm run dev
 ```
 Open [http://localhost:3000](http://localhost:3000) with your browser to access the NL2PCB interface.
+
+The application flow above runs the pipeline stages on demand through the backend API. The standalone DVC data-generation and model-training pipeline in `dvc.yaml` is separate; run it explicitly with `dvc repro` when you need to regenerate datasets or train model checkpoints.
 
 ---
 

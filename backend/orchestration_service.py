@@ -47,6 +47,7 @@ from backend.models import (
 )
 import backend.projects_service as projects_service
 from backend.nlp_parser import parse_description, is_under_confident
+from backend.gemini_nlp_service import GeminiNLPService
 from pipeline.topologies import get_topology
 from pipeline.topologies.base import CircuitSpec as PipelineCircuitSpec
 from pipeline.optimization.nsga2 import NSGA2Optimizer, layout_to_pcb_format
@@ -230,12 +231,12 @@ async def run_nlu_worker(job_id: str, req: JobRunRequest) -> None:
         await broadcast_job_event(job_id, "log", {"log": log_msg})
         await broadcast_job_event(job_id, "status", {"progress": 0.3, "step": "Extracting electrical specs"})
 
-        raw_dict = parse_description(text)
-        if is_under_confident(raw_dict):
+        parsed = GeminiNLPService.parse(text)
+        if parsed["status"] == "clarify":
             raise ValueError(
-                "NLP parse ambiguous: Input prompt lacks critical parameters (e.g., input voltage, output voltage, or target current). Please clarify your requirements."
+                f"NLP parse ambiguous: {parsed['question']}"
             )
-        spec = APICircuitSpec(**raw_dict)
+        spec = APICircuitSpec(**parsed["spec"])
 
         job.progress = 0.8
         log_msg = job.add_log(f"[INFO] Successfully parsed spec: Topology={spec.topology.upper()} | Vin={spec.vin} | Vout={spec.vout} | Iout={spec.current}")

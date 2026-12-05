@@ -83,10 +83,18 @@ class PCBComponent3D(BaseModel):
     side: str = "top"
     footprint: str = "SMD"
 
+class RatsnestConnection(BaseModel):
+    netName: str
+    fromRefDes: str
+    fromPadXY: List[float]
+    toRefDes: str
+    toPadXY: List[float]
+
 class PCBLayout(BaseModel):
     width: float
     height: float
     components: List[PCBComponent3D]
+    ratsnest: List[RatsnestConnection] = Field(default_factory=list)
     rawKicadPcb: Optional[str] = None
 
 class OptimizationPoint(BaseModel):

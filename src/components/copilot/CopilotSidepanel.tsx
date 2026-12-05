@@ -1,14 +1,15 @@
 "use client";
 
-import React from "react";
-import { AssistantRuntimeProvider } from "@assistant-ui/react";
+import React, { useEffect, useRef } from "react";
+import { AssistantRuntimeProvider, useAuiState } from "@assistant-ui/react";
 import {
   useChatRuntime,
   AssistantChatTransport,
 } from "@assistant-ui/react-ai-sdk";
 import { Thread } from "@/components/assistant-ui/thread";
 import { useAppStore, PipelineError } from "@/lib/store";
-import { AlertTriangle, RotateCcw, X, HelpCircle, ArrowRight, Lightbulb } from "lucide-react";
+import { CircuitSpec } from "@/lib/types";
+import { AlertTriangle, RotateCcw, X, Lightbulb } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
 
 function PipelineErrorCard({ error }: { error: PipelineError }) {
@@ -102,6 +103,58 @@ function PipelineErrorCard({ error }: { error: PipelineError }) {
   );
 }
 
+function PipelineToolSync() {
+  const messages = useAuiState((s) => s.thread.messages);
+  const processedToolCallsRef = useRef<Set<string>>(new Set());
+
+  useEffect(() => {
+    for (const msg of messages) {
+      if (msg.role !== "assistant" || !Array.isArray(msg.content)) continue;
+
+      for (const part of msg.content) {
+        if (part.type !== "tool-call" || part.toolName !== "parseCircuitRequirements") {
+          continue;
+        }
+        const toolCallId = part.toolCallId;
+        if (!toolCallId || processedToolCallsRef.current.has(toolCallId)) {
+          continue;
+        }
+
+        const result = part.result as
+          | { success?: boolean; spec?: CircuitSpec }
+          | undefined;
+        if (!result?.success || !result.spec) {
+          continue;
+        }
+
+        processedToolCallsRef.current.add(toolCallId);
+
+        const spec = result.spec;
+        const store = useAppStore.getState();
+        store.setSpec(spec);
+        store.setStageStatus("nlu", "done");
+        store.setStageProgress("nlu", 1.0, "Complete");
+        store.setActiveTab("spec");
+        store.addLog(
+          `NLU Stage completed from chat: ${spec.topology.toUpperCase()} (${spec.vin} -> ${spec.vout} @ ${spec.current})`
+        );
+
+        // Automatically run Schematic Synthesis and GNN/NSGA-II PCB Layout
+        void (async () => {
+          try {
+            await useAppStore.getState().runStage("schematic");
+            await useAppStore.getState().runStage("layout");
+          } catch {
+            // Errors are surfaced via PipelineErrorCard in the sidepanel
+          }
+        })();
+      }
+    }
+  }, [messages]);
+
+  return null;
+}
+
 export function CopilotSidepanel() {
   const runtime = useChatRuntime({
     transport: new AssistantChatTransport({
@@ -113,6 +166,7 @@ export function CopilotSidepanel() {
 
   return (
     <AssistantRuntimeProvider runtime={runtime}>
+      <PipelineToolSync />
       <div className="h-full w-full flex flex-col overflow-hidden relative">
         {/* Chat-surfaced pipeline error alerts with retry states */}
         <AnimatePresence>

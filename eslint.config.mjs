@@ -12,6 +12,12 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Non-frontend directories:
+    "backend/**",
+    "venv/**",
+    "pipeline/**",
+    "data/**",
+    "checkpoints/**",
   ]),
 ]);
 

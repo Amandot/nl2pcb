@@ -7,16 +7,11 @@ import {
   CircuitSpec,
   SchematicGraph,
   OptimizationData,
-  OptimizationPoint,
 } from './types';
 import {
   spawnStageJob,
   streamJob,
   loadExample as apiLoadExample,
-  listProjects as apiListProjects,
-  updateProject as apiUpdateProject,
-  createProject as apiCreateProject,
-  ReferenceExample,
 } from './api/mockClient';
 
 export type WorkspaceTab = 'spec' | 'schematic' | 'pcb' | 'optimization';
@@ -348,13 +343,13 @@ export const useAppStore = create<AppState>()(
                 curState.setStageStatus(stage, 'done');
                 curState.setStageProgress(stage, 1.0, 'Complete');
 
-                if (stage === 'nlu' && result?.spec) {
+                if (stage === 'nlu' && result && 'spec' in result && result.spec) {
                   curState.setSpec(result.spec);
                   curState.setActiveTab('spec');
-                } else if (stage === 'schematic' && result?.graph) {
+                } else if (stage === 'schematic' && result && 'graph' in result && result.graph) {
                   curState.setSchematic(result.graph);
                   curState.setActiveTab('schematic');
-                } else if (stage === 'layout' && result) {
+                } else if (stage === 'layout' && result && 'layout' in result) {
                   curState.setOptimization(result);
                   curState.setActiveTab('optimization');
                 }
@@ -382,10 +377,11 @@ export const useAppStore = create<AppState>()(
               },
             });
           });
-        } catch (err: any) {
+        } catch (err: unknown) {
           const curState = get();
           curState.setStageStatus(stage, 'error');
-          const parsed = categorizePipelineError(stage, err.message || 'Connection error');
+          const msg = err instanceof Error ? err.message : 'Connection error';
+          const parsed = categorizePipelineError(stage, msg);
           curState.addPipelineError({
             stage,
             title: parsed.title,
@@ -431,12 +427,13 @@ export const useAppStore = create<AppState>()(
           }));
 
           get().addLog(`Successfully loaded reference circuit: ${loadedProject.name}`);
-        } catch (err: any) {
-          get().addLog(`[ERROR] Failed to load example '${exampleId}': ${err.message}`);
+        } catch (err: unknown) {
+          const msg = err instanceof Error ? err.message : `Could not fetch reference circuit '${exampleId}' from backend.`;
+          get().addLog(`[ERROR] Failed to load example '${exampleId}': ${msg}`);
           get().addPipelineError({
             stage: 'layout',
             title: 'Failed to Load Example',
-            message: err.message || `Could not fetch reference circuit '${exampleId}' from backend.`,
+            message: msg,
             retryable: true,
           });
         }

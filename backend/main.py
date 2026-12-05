@@ -46,6 +46,7 @@ import backend.optimization_service as optimization_service
 import backend.projects_service as projects_service
 import backend.orchestration_service as orchestration_service
 import backend.export_service as export_service
+import backend.routing_worker as routing_worker
 import uvicorn
 
 os.makedirs("jobs", exist_ok=True)
@@ -124,6 +125,44 @@ def delete_project_endpoint(project_id: str):
         raise HTTPException(status_code=404, detail=f"Project '{project_id}' not found.")
     return {"success": True, "message": f"Project '{project_id}' deleted."}
 
+
+@app.get("/api/projects/{project_id}/board.glb", tags=["Projects"])
+def get_project_board_glb(project_id: str):
+    """Retrieves GLB export for the project's board."""
+    project = projects_service.get_project(project_id)
+    if not project:
+        raise HTTPException(status_code=404, detail=f"Project '{project_id}' not found.")
+    
+    try:
+        content_bytes, filename, media_type = export_service.export_glb(project)
+        return Response(
+            content=content_bytes,
+            media_type=media_type,
+            headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+        )
+    except FileNotFoundError:
+        raise HTTPException(
+            status_code=404,
+            detail="3D GLB export unavailable (kicad-cli not installed); using interactive 3D fallback.",
+        )
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+@app.post("/api/projects/{project_id}/route", tags=["Projects"])
+def route_project_board(project_id: str):
+    """Starts the auto-router in the background."""
+    project = projects_service.get_project(project_id)
+    if not project:
+        raise HTTPException(status_code=404, detail=f"Project '{project_id}' not found.")
+    
+    res = routing_worker.start_freerouting(project_id)
+    if res["status"] == "error":
+        raise HTTPException(status_code=400, detail=res["message"])
+    return res
+
+@app.get("/api/projects/{project_id}/route/status", tags=["Projects"])
+def get_route_status(project_id: str):
+    return {"status": routing_worker.get_routing_status(project_id)}
 
 # =========================================================================
 # Phase 8 — Reference Circuit Example Endpoints

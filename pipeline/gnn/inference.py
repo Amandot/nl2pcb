@@ -20,7 +20,7 @@ from pipeline.gnn.models import GNNPlacementModel
 
 # Global model cache to eliminate disk I/O during NSGA-II iterations
 _GLOBAL_MODEL_CACHE: Dict[str, GNNPlacementModel] = {}
-DEFAULT_CHECKPOINT_PATH = Path("checkpoints/gnn_placement.pt")
+DEFAULT_CHECKPOINT_PATH = Path(__file__).resolve().parent.parent.parent / "checkpoints" / "gnn_placement.pt"
 
 
 def get_or_load_model(

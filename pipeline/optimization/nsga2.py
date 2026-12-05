@@ -152,10 +152,40 @@ def layout_to_pcb_format(circuit_spec: CircuitSpec, layout: Dict[str, Dict[str, 
             "footprint": comp_info.footprint if comp_info else "SMD"
         })
 
+    import math
+    ratsnest = []
+    for net_name, net in circuit_spec.nets.items():
+        if len(net.pin_refs) < 2 or net_name in ("", "GND"):
+            continue
+        
+        coords = []
+        for ref, pnum in net.pin_refs:
+            if ref in layout:
+                pos = layout[ref]
+                comp_info = circuit_spec.components.get(ref)
+                if comp_info:
+                    for pin in comp_info.pins:
+                        if pin.num == pnum:
+                            rot_rad = math.radians(pos["rotation"])
+                            px = pos["x"] + (pin.dx_mm * math.cos(rot_rad) - pin.dy_mm * math.sin(rot_rad))
+                            py = pos["y"] + (pin.dx_mm * math.sin(rot_rad) + pin.dy_mm * math.cos(rot_rad))
+                            coords.append({"ref": ref, "x": float(px), "y": float(py)})
+                            
+        if len(coords) > 1:
+            for i in range(len(coords) - 1):
+                ratsnest.append({
+                    "netName": net_name,
+                    "fromRefDes": coords[i]["ref"],
+                    "fromPadXY": [coords[i]["x"], coords[i]["y"]],
+                    "toRefDes": coords[i+1]["ref"],
+                    "toPadXY": [coords[i+1]["x"], coords[i+1]["y"]]
+                })
+
     return {
         "width": float(circuit_spec.board_width_mm),
         "height": float(circuit_spec.board_height_mm),
-        "components": components
+        "components": components,
+        "ratsnest": ratsnest
     }
 
 

@@ -1,0 +1,31 @@
+{
+  "version": "1.0.11",
+  "projectName": "nl2pcb",
+  "services": [
+    {
+      "name": ".",
+      "command": "npm",
+      "args": [
+        "run",
+        "dev"
+      ],
+      "directory": ".",
+      "port": 3000
+    },
+    {
+      "name": "backend",
+      "command": "python",
+      "args": [
+        "-m",
+        "uvicorn",
+        "main:app",
+        "--reload",
+        "--port",
+        "8000"
+      ],
+      "directory": "backend",
+      "port": 8000,
+      "framework": "FastAPI"
+    }
+  ]
+}

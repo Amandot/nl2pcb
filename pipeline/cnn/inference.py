@@ -18,7 +18,7 @@ from pipeline.rendering.rasterizer import LayoutRasterizer
 from pipeline.topologies.base import CircuitSpec
 
 _GLOBAL_CNN_CACHE: Dict[str, LayoutResNet] = {}
-DEFAULT_CNN_CHECKPOINT = Path("checkpoints/cnn_surrogate.pt")
+DEFAULT_CNN_CHECKPOINT = Path(__file__).resolve().parent.parent.parent / "checkpoints" / "cnn_surrogate.pt"
 _GLOBAL_RASTERIZER = LayoutRasterizer(image_size=256)
 
 

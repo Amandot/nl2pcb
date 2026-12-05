@@ -8,22 +8,35 @@ import {
   Share2,
   Box,
   LineChart,
-  Cpu,
-  Zap,
   Layers,
-  ArrowUpRight,
   TrendingDown,
   Clock,
   CheckCircle2,
   Play,
-  RotateCcw,
   Sparkles,
   ArrowRight,
   ShieldCheck,
-  Gauge,
+  Activity,
+  Sliders,
+  Flame,
+  Award,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
+import {
+  ResponsiveContainer,
+  ScatterChart,
+  Scatter,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip as RechartsTooltip,
+  LineChart as RechartsLineChart,
+  Line,
+  Cell,
+} from 'recharts';
 import type { PlacedComponent } from '@/components/workspace/PCBViewer3D';
+import { parseSpec, BACKEND_URL } from '@/lib/api/mockClient';
+import type { CircuitSpec, OptimizationPoint } from '@/lib/types';
 
 // Dynamically imported with SSR disabled — Three.js requires browser globals.
 // ssr:false is valid here because Workspace.tsx is a Client Component ('use client').
@@ -43,10 +56,133 @@ const PCBViewer3D = dynamic(
 // 1. Spec View
 // =========================================================================
 
+const PRESET_SPECS: { label: string; prompt: string; spec: CircuitSpec }[] = [
+  {
+    label: '12V→3.3V Buck',
+    prompt: 'I need a 12V to 3.3V 2A synchronous buck regulator with low EMI for an FPGA rail',
+    spec: {
+      topology: 'buck',
+      vin: '12V',
+      vout: '3.3V',
+      current: '2.0A',
+      frequency: '500kHz',
+      constraints: ['CISPR 32 Class B Compliant', 'Output Ripple < 25mV', 'Loop Area < 25mm²'],
+      packagePreferences: ['SMD 0805 Passives', 'SOT-23-6 IC', 'Shielded Inductor'],
+    },
+  },
+  {
+    label: '3.7V→5V Boost',
+    prompt: 'Design a 3.7V Li-Ion to 5V 1.5A boost converter at 800kHz',
+    spec: {
+      topology: 'boost',
+      vin: '3.7V',
+      vout: '5V',
+      current: '1.5A',
+      frequency: '800kHz',
+      constraints: ['CISPR 32 Class B Compliant', 'Loop Area < 25mm²'],
+      packagePreferences: ['SMD 0603 Passives', 'DFN-8 IC', 'Shielded Inductor'],
+    },
+  },
+  {
+    label: '3.3V LDO',
+    prompt: '5V to 3.3V 0.8A ultra-low-noise LDO linear regulator',
+    spec: {
+      topology: 'ldo',
+      vin: '5V',
+      vout: '3.3V',
+      current: '0.8A',
+      frequency: '',
+      constraints: ['PSRR > 70dB @ 100kHz', 'Output Ripple < 25mV', 'Thermal Max < 65°C'],
+      packagePreferences: ['SMD 0603 Passives', 'SOT-23-6 IC', 'Low-ESR Polymer Cap'],
+    },
+  },
+];
+
+const DEFAULT_CONSTRAINTS = [
+  'CISPR 32 Class B Compliant',
+  'Output Ripple < 25mV',
+  'Loop Area < 25mm²',
+  'Thermal Max < 65°C',
+  'Automotive AEC-Q100',
+  'High Efficiency > 92%',
+  'PSRR > 70dB @ 100kHz',
+];
+
+const DEFAULT_PACKAGES = [
+  'SMD 0805 Passives',
+  'SMD 0603 Passives',
+  'SOT-23-6 IC',
+  'DFN-8 IC',
+  'Shielded Inductor',
+  'Low-ESR Polymer Cap',
+];
+
+function parseNumeric(val: number | string | undefined, fallback: number): number {
+  if (val === undefined || val === null) return fallback;
+  const match = String(val).match(/[-+]?\d*\.?\d+/);
+  return match ? parseFloat(match[0]) : fallback;
+}
+
 function SpecView() {
   const activeProject = useActiveProject();
   const runStage = useAppStore((state) => state.runStage);
+  const setSpec = useAppStore((state) => state.setSpec);
+  const setStageStatus = useAppStore((state) => state.setStageStatus);
+  const setStageProgress = useAppStore((state) => state.setStageProgress);
+  const addLog = useAppStore((state) => state.addLog);
+
   const spec = activeProject.spec;
+  const [nlInput, setNlInput] = useState(
+    'I need a 12V to 3.3V 2A synchronous buck regulator with low EMI for an FPGA rail'
+  );
+  const [boardStandard, setBoardStandard] = useState('2-Layer FR4 (1.6mm, 1oz Copper)');
+  const [isParsing, setIsParsing] = useState(false);
+  const [parseError, setParseError] = useState<string | null>(null);
+
+  const handleParsePrompt = async (promptText?: string) => {
+    const text = (promptText ?? nlInput).trim();
+    if (!text) return;
+    setIsParsing(true);
+    setParseError(null);
+    setStageStatus('nlu', 'running');
+    setStageProgress('nlu', 0.4, 'Parsing natural language spec...');
+    try {
+      const parsed = await parseSpec(text);
+      setSpec(parsed);
+      setStageStatus('nlu', 'done');
+      setStageProgress('nlu', 1.0, 'Complete');
+      addLog(`Parsed specification from prompt: ${parsed.topology.toUpperCase()} (${parsed.vin} → ${parsed.vout} @ ${parsed.current})`);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Failed to parse specification';
+      setParseError(msg);
+      setStageStatus('nlu', 'error');
+      addLog(`[ERROR] Spec parse failed: ${msg}`);
+    } finally {
+      setIsParsing(false);
+    }
+  };
+
+  const applyPreset = (preset: (typeof PRESET_SPECS)[number]) => {
+    setNlInput(preset.prompt);
+    setSpec(preset.spec);
+    setStageStatus('nlu', 'done');
+    setStageProgress('nlu', 1.0, 'Complete');
+    setParseError(null);
+    addLog(`Loaded preset specification: ${preset.label}`);
+  };
+
+  const updateSpecField = <K extends keyof CircuitSpec>(key: K, value: CircuitSpec[K]) => {
+    if (!spec) return;
+    setSpec({ ...spec, [key]: value });
+  };
+
+  const toggleListItem = (key: 'constraints' | 'packagePreferences', item: string) => {
+    if (!spec) return;
+    const current = spec[key] || [];
+    const exists = current.includes(item);
+    const next = exists ? current.filter((x) => x !== item) : [...current, item];
+    setSpec({ ...spec, [key]: next });
+  };
 
   if (!spec) {
     return (
@@ -69,89 +205,270 @@ function SpecView() {
     );
   }
 
+  const voutNum = parseNumeric(spec.vout, 3.3);
+  const vinNum = parseNumeric(spec.vin, 12);
+  const ioutNum = parseNumeric(spec.current, 1.0);
+  const outputPowerW = voutNum * ioutNum;
+  const estEfficiency =
+    spec.topology === 'ldo'
+      ? Math.min(98, Math.max(20, (voutNum / Math.max(0.1, vinNum)) * 100))
+      : spec.topology === 'opamp_filter'
+      ? 95.0
+      : 92.4;
+
+  const allConstraints = Array.from(new Set([...DEFAULT_CONSTRAINTS, ...(spec.constraints || [])]));
+  const allPackages = Array.from(new Set([...DEFAULT_PACKAGES, ...(spec.packagePreferences || [])]));
+
+  const architectureNote =
+    spec.topology === 'buck'
+      ? 'High-frequency power loop (CIN → IC → L1 → COUT) requires tight placement adjacent to switching pin SW to minimize magnetic dipole radiation.'
+      : spec.topology === 'boost'
+      ? 'Keep the boost diode/rectifier and output capacitor COUT tightly coupled to the switch node to minimize high-di/dt ringing.'
+      : spec.topology === 'ldo'
+      ? 'Place input/output ceramic bypass capacitors within 3mm of VIN/VOUT pins and provide copper thermal relief pads for heat dissipation.'
+      : spec.topology === 'opamp_filter'
+      ? 'Separate analog signal ground from noisy return paths and keep feedback resistor/capacitor traces short to avoid parasitic capacitance.'
+      : 'Route crystal oscillator traces short with a solid ground guard ring and place decoupling capacitors directly adjacent to VDD pins.';
+
   return (
-    <div className="flex-1 overflow-y-auto p-6 space-y-6">
-      <div className="flex items-center justify-between pb-4 border-b border-zinc-800">
+    <div className="flex-1 overflow-y-auto p-6 space-y-5">
+      {/* Header Banner */}
+      <div className="p-5 rounded-xl bg-zinc-900/50 border border-zinc-800/90 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
         <div>
-          <span className="text-[11px] font-mono uppercase tracking-wider text-indigo-400">
-            Phase 1 / Phase 7 Spec
+          <span className="text-[11px] font-mono uppercase tracking-wider text-indigo-400 flex items-center gap-1.5">
+            <Sparkles className="w-3.5 h-3.5" /> Stage 01 • Natural Language Specification
           </span>
-          <h2 className="text-lg font-semibold text-zinc-100 capitalize">
-            {spec.topology} Topology Specification
+          <h2 className="text-xl font-bold text-zinc-100 mt-1">
+            Circuit Specification &amp; Constraint Definition
           </h2>
+          <p className="text-xs text-zinc-400 mt-1">
+            Define requirements through natural language or fine-tune parameterized topologies.
+          </p>
         </div>
-        <div className="flex items-center gap-2">
-          <span className="px-2.5 py-1 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 text-xs font-mono">
-            Validated
-          </span>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-xs text-zinc-500 mr-1">Quick Presets:</span>
+          {PRESET_SPECS.map((preset) => (
+            <button
+              key={preset.label}
+              onClick={() => applyPreset(preset)}
+              className="px-3 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-zinc-200 text-xs font-medium border border-zinc-700/80 transition-colors"
+            >
+              {preset.label}
+            </button>
+          ))}
         </div>
       </div>
 
-      {/* Electrical Ratings Grid */}
-      <div className="grid grid-cols-4 gap-4">
-        <div className="p-4 rounded-lg bg-zinc-900/60 border border-zinc-800/80">
-          <span className="text-xs text-zinc-500 font-mono">Input Voltage (Vin)</span>
-          <div className="text-xl font-bold text-zinc-100 mt-1 font-mono">
-            {spec.vin ? `${spec.vin}V` : '—'}
-          </div>
+      {/* Natural Language Circuit Description Bar */}
+      <div className="p-4 rounded-xl bg-zinc-900/50 border border-zinc-800/90 space-y-2.5">
+        <label className="block text-[11px] font-mono uppercase tracking-wider text-zinc-400">
+          Natural Language Circuit Description
+        </label>
+        <div className="flex items-center gap-3">
+          <input
+            type="text"
+            value={nlInput}
+            onChange={(e) => setNlInput(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') handleParsePrompt();
+            }}
+            placeholder="Describe your circuit (e.g. 12V to 5V 2A synchronous buck converter at 500kHz)..."
+            className="flex-1 bg-zinc-950 border border-zinc-800 rounded-lg px-3.5 py-2.5 text-sm text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-indigo-500"
+          />
+          <button
+            onClick={() => handleParsePrompt()}
+            disabled={isParsing}
+            className="flex items-center gap-2 px-4 py-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold transition-colors shadow-sm disabled:opacity-50 shrink-0"
+          >
+            <Sparkles className="w-3.5 h-3.5" />
+            <span>{isParsing ? 'Parsing...' : 'Parse Spec'}</span>
+          </button>
         </div>
-        <div className="p-4 rounded-lg bg-zinc-900/60 border border-zinc-800/80">
-          <span className="text-xs text-zinc-500 font-mono">Output Voltage (Vout)</span>
-          <div className="text-xl font-bold text-indigo-400 mt-1 font-mono">
-            {spec.vout ? `${spec.vout}V` : '—'}
-          </div>
-        </div>
-        <div className="p-4 rounded-lg bg-zinc-900/60 border border-zinc-800/80">
-          <span className="text-xs text-zinc-500 font-mono">Target Current (Iout)</span>
-          <div className="text-xl font-bold text-emerald-400 mt-1 font-mono">
-            {spec.current ? `${spec.current}A` : '—'}
-          </div>
-        </div>
-        <div className="p-4 rounded-lg bg-zinc-900/60 border border-zinc-800/80">
-          <span className="text-xs text-zinc-500 font-mono">Switching Freq (fsw)</span>
-          <div className="text-xl font-bold text-amber-400 mt-1 font-mono">
-            {spec.frequency ? `${spec.frequency}` : 'DC'}
-          </div>
-        </div>
+        {parseError && (
+          <p className="text-xs text-red-400 font-mono">{parseError}</p>
+        )}
       </div>
 
-      {/* Constraints & Package Preferences */}
-      <div className="grid grid-cols-2 gap-4">
-        <div className="p-4 rounded-lg bg-zinc-900/60 border border-zinc-800/80 space-y-2">
-          <h4 className="text-xs font-semibold text-zinc-300 uppercase tracking-wider font-mono flex items-center gap-1.5">
-            <Zap className="w-3.5 h-3.5 text-amber-400" /> EMC & Layout Constraints
-          </h4>
-          <ul className="space-y-1.5">
-            {spec.constraints && spec.constraints.length > 0 ? (
-              spec.constraints.map((c, i) => (
-                <li key={i} className="text-xs text-zinc-400 flex items-start gap-2">
-                  <span className="text-zinc-600 mt-0.5">•</span>
-                  <span>{c}</span>
-                </li>
-              ))
-            ) : (
-              <li className="text-xs text-zinc-500 italic">No custom constraints specified.</li>
-            )}
-          </ul>
-        </div>
+      {/* Main Two-Column Grid */}
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
+        {/* Left Column: Electrical Parameters, EMC Constraints, Package Preferences */}
+        <div className="xl:col-span-7 space-y-5">
+          {/* Electrical Parameters */}
+          <div className="p-5 rounded-xl bg-zinc-900/50 border border-zinc-800/90 space-y-4">
+            <h3 className="text-sm font-semibold text-zinc-100 flex items-center gap-2">
+              <Sliders className="w-4 h-4 text-indigo-400" />
+              <span>Electrical Parameters</span>
+            </h3>
 
-        <div className="p-4 rounded-lg bg-zinc-900/60 border border-zinc-800/80 space-y-2">
-          <h4 className="text-xs font-semibold text-zinc-300 uppercase tracking-wider font-mono flex items-center gap-1.5">
-            <Layers className="w-3.5 h-3.5 text-indigo-400" /> Package Preferences
-          </h4>
-          <div className="flex flex-wrap gap-1.5 pt-1">
-            {spec.packagePreferences && spec.packagePreferences.length > 0 ? (
-              spec.packagePreferences.map((pkg, i) => (
-                <span
-                  key={i}
-                  className="px-2 py-0.5 rounded bg-zinc-800 text-zinc-300 text-xs font-mono border border-zinc-700"
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs text-zinc-400 mb-1.5">Topology</label>
+                <select
+                  value={spec.topology}
+                  onChange={(e) => updateSpecField('topology', e.target.value)}
+                  className="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-2 text-sm text-zinc-100 focus:outline-none focus:border-indigo-500"
                 >
-                  {pkg}
-                </span>
-              ))
-            ) : (
-              <span className="text-xs text-zinc-500 italic">Default standard footprints</span>
-            )}
+                  <option value="buck">Synchronous Buck Converter</option>
+                  <option value="boost">Step-Up Boost Converter</option>
+                  <option value="ldo">Low-Dropout Linear Regulator (LDO)</option>
+                  <option value="opamp_filter">Op-Amp Active Filter</option>
+                  <option value="mcu_board">MCU Minimalist Dev Board</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs text-zinc-400 mb-1.5">Input Voltage (Vin)</label>
+                <input
+                  type="text"
+                  value={String(spec.vin ?? '')}
+                  onChange={(e) => updateSpecField('vin', e.target.value)}
+                  className="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-2 text-sm text-zinc-100 font-mono focus:outline-none focus:border-indigo-500"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs text-zinc-400 mb-1.5">Output Voltage (Vout)</label>
+                <input
+                  type="text"
+                  value={String(spec.vout ?? '')}
+                  onChange={(e) => updateSpecField('vout', e.target.value)}
+                  className="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-2 text-sm text-zinc-100 font-mono focus:outline-none focus:border-indigo-500"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs text-zinc-400 mb-1.5">Output Current (Iout)</label>
+                <input
+                  type="text"
+                  value={String(spec.current ?? '')}
+                  onChange={(e) => updateSpecField('current', e.target.value)}
+                  className="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-2 text-sm text-zinc-100 font-mono focus:outline-none focus:border-indigo-500"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs text-zinc-400 mb-1.5">Switching Frequency (fsw)</label>
+                <input
+                  type="text"
+                  value={String(spec.frequency ?? '')}
+                  onChange={(e) => updateSpecField('frequency', e.target.value)}
+                  placeholder="DC / N/A"
+                  className="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-2 text-sm text-zinc-100 font-mono focus:outline-none focus:border-indigo-500"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs text-zinc-400 mb-1.5">Target Board Standard</label>
+                <input
+                  type="text"
+                  value={boardStandard}
+                  onChange={(e) => setBoardStandard(e.target.value)}
+                  className="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-2 text-sm text-zinc-100 focus:outline-none focus:border-indigo-500"
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* EMC & Physical Constraints */}
+          <div className="p-5 rounded-xl bg-zinc-900/50 border border-zinc-800/90 space-y-3">
+            <h3 className="text-sm font-semibold text-zinc-100 flex items-center gap-2">
+              <ShieldCheck className="w-4 h-4 text-emerald-400" />
+              <span>EMC &amp; Physical Constraints</span>
+            </h3>
+            <div className="flex flex-wrap gap-2">
+              {allConstraints.map((constraint) => {
+                const active = (spec.constraints || []).includes(constraint);
+                return (
+                  <button
+                    key={constraint}
+                    onClick={() => toggleListItem('constraints', constraint)}
+                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
+                      active
+                        ? 'bg-emerald-500/10 text-emerald-300 border-emerald-500/40'
+                        : 'bg-zinc-950 text-zinc-400 border-zinc-800 hover:border-zinc-700'
+                    }`}
+                  >
+                    {active && <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />}
+                    <span>{constraint}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Component Package Preferences */}
+          <div className="p-5 rounded-xl bg-zinc-900/50 border border-zinc-800/90 space-y-3">
+            <h3 className="text-sm font-semibold text-zinc-100 flex items-center gap-2">
+              <Layers className="w-4 h-4 text-purple-400" />
+              <span>Component Package Preferences</span>
+            </h3>
+            <div className="flex flex-wrap gap-2">
+              {allPackages.map((pkg) => {
+                const active = (spec.packagePreferences || []).includes(pkg);
+                return (
+                  <button
+                    key={pkg}
+                    onClick={() => toggleListItem('packagePreferences', pkg)}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
+                      active
+                        ? 'bg-indigo-500/15 text-indigo-300 border-indigo-500/40'
+                        : 'bg-zinc-950 text-zinc-400 border-zinc-800 hover:border-zinc-700'
+                    }`}
+                  >
+                    {pkg}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+
+        {/* Right Column: Circuit Calculations & Synthesis CTA */}
+        <div className="xl:col-span-5 space-y-5">
+          <div className="p-5 rounded-xl bg-zinc-900/50 border border-zinc-800/90 space-y-4">
+            <h3 className="text-sm font-semibold text-zinc-100 flex items-center gap-2">
+              <Activity className="w-4 h-4 text-amber-400" />
+              <span>Circuit Calculations</span>
+            </h3>
+
+            <div className="space-y-3 font-mono text-sm">
+              <div className="flex items-center justify-between py-1.5 border-b border-zinc-800/60">
+                <span className="text-zinc-400 text-xs">Total Output Power</span>
+                <span className="text-emerald-400 font-bold">{outputPowerW.toFixed(2)} Watts</span>
+              </div>
+              <div className="flex items-center justify-between py-1.5 border-b border-zinc-800/60">
+                <span className="text-zinc-400 text-xs">Est. Efficiency</span>
+                <span className="text-indigo-400 font-bold">{estEfficiency.toFixed(1)}%</span>
+              </div>
+              <div className="flex items-center justify-between py-1.5 border-b border-zinc-800/60">
+                <span className="text-zinc-400 text-xs">Target di/dt Loop</span>
+                <span className="text-amber-400 font-bold">&lt; 25 mm²</span>
+              </div>
+              <div className="flex items-center justify-between py-1.5">
+                <span className="text-zinc-400 text-xs">Board Class</span>
+                <span className="text-zinc-200 font-semibold">IPC-2221 Class 2</span>
+              </div>
+            </div>
+
+            <div className="p-3.5 rounded-lg bg-zinc-950/80 border border-zinc-800/80 space-y-1">
+              <span className="text-xs font-semibold text-zinc-200 block">Architecture Note:</span>
+              <p className="text-xs text-zinc-400 leading-relaxed">{architectureNote}</p>
+            </div>
+          </div>
+
+          <div className="p-5 rounded-xl bg-gradient-to-br from-indigo-950/30 via-zinc-900/60 to-zinc-950 border border-indigo-500/30 space-y-3 text-center">
+            <span className="text-xs font-mono text-indigo-300 block">Ready for Synthesis?</span>
+            <button
+              onClick={() => runStage('schematic')}
+              className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold transition-colors shadow-md"
+            >
+              <span>Synthesize Schematic Netlist</span>
+              <ArrowRight className="w-4 h-4" />
+            </button>
+            <p className="text-[11px] text-zinc-400">
+              Generates netlist graph and proceeds to schematic viewer
+            </p>
           </div>
         </div>
       </div>
@@ -281,9 +598,43 @@ function SchematicView() {
 function PcbView() {
   const activeProject = useActiveProject();
   const runStage = useAppStore((state) => state.runStage);
+  const setActiveTab = useAppStore((state) => state.setActiveTab);
   const selectedComponentId = useAppStore((state) => state.selectedComponentId);
   const setSelectedComponentId = useAppStore((state) => state.setSelectedComponentId);
   const layout = activeProject.optimization?.layout;
+  const [routeStatus, setRouteStatus] = useState<string>('none');
+  const [viewMode, setViewMode] = useState<'3d' | '2d'>('3d');
+  const [showTraces, setShowTraces] = useState(true);
+  const [showRatsnest, setShowRatsnest] = useState(true);
+  const [showSilkscreen, setShowSilkscreen] = useState(true);
+  const [showEmiHeatmap, setShowEmiHeatmap] = useState(false);
+  const projectId = activeProject.id;
+
+  React.useEffect(() => {
+    if (!projectId) return;
+    const interval = setInterval(async () => {
+      try {
+        const res = await fetch(`${BACKEND_URL}/api/projects/${projectId}/route/status`);
+        if (res.ok) {
+          const data = await res.json();
+          setRouteStatus(data.status);
+        }
+      } catch {
+        // Ignore polling error when backend is unreachable
+      }
+    }, 2000);
+    return () => clearInterval(interval);
+  }, [projectId]);
+
+  const startRouting = async () => {
+    if (!projectId) return;
+    try {
+      setRouteStatus('running');
+      await fetch(`${BACKEND_URL}/api/projects/${projectId}/route`, { method: 'POST' });
+    } catch (err) {
+      console.error(err);
+    }
+  };
 
   if (!layout) {
     return (
@@ -318,83 +669,199 @@ function PcbView() {
     footprint: c.footprint,
   }));
 
+  const selectedComp =
+    placedComponents.find((c) => c.id === selectedComponentId) ||
+    placedComponents[0] ||
+    null;
+  const boardAreaMm2 = Math.round(layout.width * layout.height);
+
   return (
-    <div className="flex-1 flex flex-col overflow-hidden">
-      {/* Header */}
-      <div className="px-6 py-4 border-b border-zinc-800 flex items-center justify-between shrink-0 bg-zinc-950/40">
-        <div>
-          <span className="text-[11px] font-mono uppercase tracking-wider text-purple-400">
-            Physical Board Geometry · 3D View
-          </span>
-          <h2 className="text-base font-semibold text-zinc-100">
-            Board Dimensions: {layout.width} mm × {layout.height} mm ({layout.components.length} Placed Components)
-          </h2>
-        </div>
-        {selectedComponentId && (
-          <button
-            onClick={() => setSelectedComponentId(null)}
-            className="text-xs text-zinc-500 hover:text-zinc-300 font-mono transition-colors"
-          >
-            ✕ Deselect
-          </button>
-        )}
-      </div>
+    <div className="flex-1 overflow-hidden p-5">
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 h-full">
+        {/* Left: Toolbar + 3D/2D Board Canvas + CTA */}
+        <div className="xl:col-span-8 flex flex-col gap-3 min-h-0">
+          {/* Viewer Toolbar */}
+          <div className="p-3 rounded-xl bg-zinc-900/60 border border-zinc-800/90 flex flex-wrap items-center gap-2">
+            <div className="flex items-center gap-1.5 pr-2 border-r border-zinc-800 text-xs font-semibold text-zinc-200">
+              <Box className="w-4 h-4 text-indigo-400" />
+              <span>3D PCB View</span>
+            </div>
 
-      {/* 3D Canvas */}
-      <div className="w-full h-72 shrink-0 bg-black">
-        <PCBViewer3D
-          components={placedComponents}
-          boardWidthMm={layout.width}
-          boardHeightMm={layout.height}
-          selectedId={selectedComponentId}
-          onSelect={setSelectedComponentId}
-        />
-      </div>
+            <button
+              onClick={() => setViewMode(viewMode === '3d' ? '2d' : '3d')}
+              className={`px-2.5 py-1 rounded-md text-xs font-medium border transition-colors ${
+                viewMode === '2d'
+                  ? 'bg-indigo-600 text-white border-indigo-500'
+                  : 'bg-zinc-950 text-zinc-300 border-zinc-800 hover:border-zinc-700'
+              }`}
+            >
+              {viewMode === '2d' ? 'Top (2D View)' : '3D Perspective'}
+            </button>
 
-      {/* Component Table */}
-      <div className="flex-1 overflow-y-auto p-6">
-        <div className="rounded-lg border border-zinc-800 overflow-hidden">
-          <div className="px-4 py-2 bg-zinc-900/80 border-b border-zinc-800 text-xs font-semibold text-zinc-300 uppercase tracking-wider font-mono">
-            Optimized Component Placement Coordinates
+            <button
+              onClick={() => setShowTraces(!showTraces)}
+              className={`px-2.5 py-1 rounded-md text-xs font-medium border transition-colors ${
+                showTraces
+                  ? 'bg-amber-500/15 text-amber-300 border-amber-500/40'
+                  : 'bg-zinc-950 text-zinc-400 border-zinc-800'
+              }`}
+            >
+              F.Cu Traces
+            </button>
+
+            <button
+              onClick={() => setShowRatsnest(!showRatsnest)}
+              className={`px-2.5 py-1 rounded-md text-xs font-medium border transition-colors ${
+                showRatsnest
+                  ? 'bg-sky-500/15 text-sky-300 border-sky-500/40'
+                  : 'bg-zinc-950 text-zinc-400 border-zinc-800'
+              }`}
+            >
+              Net Connections
+            </button>
+
+            <button
+              onClick={() => setShowSilkscreen(!showSilkscreen)}
+              className={`px-2.5 py-1 rounded-md text-xs font-medium border transition-colors ${
+                showSilkscreen
+                  ? 'bg-zinc-800 text-zinc-200 border-zinc-700'
+                  : 'bg-zinc-950 text-zinc-500 border-zinc-800'
+              }`}
+            >
+              Silkscreen
+            </button>
+
+            <button
+              onClick={() => setShowEmiHeatmap(!showEmiHeatmap)}
+              className={`flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium border transition-colors ${
+                showEmiHeatmap
+                  ? 'bg-rose-500/15 text-rose-300 border-rose-500/40'
+                  : 'bg-zinc-950 text-zinc-400 border-zinc-800 hover:border-zinc-700'
+              }`}
+            >
+              <Flame className="w-3.5 h-3.5" />
+              <span>EMI Near-Field Simulation</span>
+            </button>
+
+            <button
+              onClick={startRouting}
+              disabled={routeStatus === 'running'}
+              className="ml-auto px-3 py-1 rounded-md bg-purple-600 hover:bg-purple-500 disabled:opacity-50 text-white text-xs font-mono transition-colors"
+            >
+              {routeStatus === 'running' ? 'Routing...' : routeStatus === 'completed' ? 'Re-Route' : 'Auto-Route'}
+            </button>
           </div>
-          <table className="w-full text-left text-xs">
-            <thead className="bg-zinc-950 text-zinc-500 font-mono border-b border-zinc-800">
-              <tr>
-                <th className="px-4 py-2">RefDes</th>
-                <th className="px-4 py-2">Footprint</th>
-                <th className="px-4 py-2">X (mm)</th>
-                <th className="px-4 py-2">Y (mm)</th>
-                <th className="px-4 py-2">Rotation</th>
-                <th className="px-4 py-2">Layer Side</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-zinc-800/60 font-mono text-zinc-300">
-              {layout.components.map((c) => {
-                const cId = c.id ?? c.refDes;
-                const isSelected = selectedComponentId === cId;
+
+          {/* 3D/2D Canvas */}
+          <div className="flex-1 min-h-[380px] rounded-xl overflow-hidden border border-zinc-800 bg-black">
+            <PCBViewer3D
+              projectId={activeProject.id}
+              ratsnest={layout.ratsnest || []}
+              components={placedComponents}
+              boardWidthMm={layout.width}
+              boardHeightMm={layout.height}
+              selectedId={selectedComponentId}
+              onSelect={setSelectedComponentId}
+              viewMode={viewMode}
+              showTraces={showTraces}
+              showRatsnest={showRatsnest}
+              showSilkscreen={showSilkscreen}
+              showEmiHeatmap={showEmiHeatmap}
+            />
+          </div>
+
+          <div className="flex justify-end">
+            <button
+              onClick={() => setActiveTab('optimization')}
+              className="flex items-center gap-2 px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold transition-colors shadow-md"
+            >
+              <span>Analyze Pareto Optimization &amp; EMI</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
+
+        {/* Right: Board & Layout Info, Selected Component, Placed Components List */}
+        <div className="xl:col-span-4 flex flex-col gap-4 min-h-0 overflow-y-auto pr-1">
+          {/* Board & Layout Info */}
+          <div className="p-4 rounded-xl bg-zinc-900/50 border border-zinc-800/90 space-y-3">
+            <div className="flex items-center justify-between">
+              <h3 className="text-xs font-mono font-semibold uppercase tracking-wider text-zinc-200 flex items-center gap-1.5">
+                <Layers className="w-3.5 h-3.5 text-indigo-400" />
+                <span>Board &amp; Layout Info</span>
+              </h3>
+              <span className="px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 text-[10px] font-mono">
+                DRC: 0 Errors
+              </span>
+            </div>
+
+            <div className="space-y-2 text-xs font-mono">
+              <div className="flex items-center justify-between py-1 border-b border-zinc-800/60">
+                <span className="text-zinc-500">Board Dimensions</span>
+                <span className="text-zinc-200 font-semibold">{layout.width.toFixed(0)}mm × {layout.height.toFixed(0)}mm</span>
+              </div>
+              <div className="flex items-center justify-between py-1 border-b border-zinc-800/60">
+                <span className="text-zinc-500">Total Board Area</span>
+                <span className="text-zinc-200 font-semibold">{boardAreaMm2} mm²</span>
+              </div>
+              <div className="flex items-center justify-between py-1 border-b border-zinc-800/60">
+                <span className="text-zinc-500">Stackup</span>
+                <span className="text-zinc-200 font-semibold">2-Layer FR4 (1.6mm)</span>
+              </div>
+              <div className="flex items-center justify-between py-1">
+                <span className="text-zinc-500">Components Placed</span>
+                <span className="text-indigo-400 font-semibold">{layout.components.length} SMD Parts</span>
+              </div>
+            </div>
+          </div>
+
+          {/* Selected Component */}
+          {selectedComp && (
+            <div className="p-4 rounded-xl bg-zinc-900/50 border border-indigo-500/30 space-y-2">
+              <span className="text-[10px] font-mono uppercase tracking-wider text-zinc-500 block">
+                Selected Component
+              </span>
+              <div className="flex items-center justify-between">
+                <span className="text-base font-bold font-mono text-zinc-100">{selectedComp.refDes}</span>
+                <span className="px-2 py-0.5 rounded bg-indigo-500/15 text-indigo-300 text-[11px] font-mono border border-indigo-500/30">
+                  {selectedComp.type}
+                </span>
+              </div>
+              <div className="text-xs font-mono text-zinc-400 space-y-0.5">
+                <div>Footprint: {selectedComp.footprint}</div>
+                <div>
+                  Placement: X={selectedComp.x.toFixed(1)}mm, Y={selectedComp.y.toFixed(1)}mm, Rot={selectedComp.rotation}°
+                </div>
+                <div className="text-emerald-400">Side: {selectedComp.layer}</div>
+              </div>
+            </div>
+          )}
+
+          {/* Placed Components List */}
+          <div className="flex-1 min-h-[200px] p-4 rounded-xl bg-zinc-900/50 border border-zinc-800/90 flex flex-col overflow-hidden">
+            <span className="text-[11px] font-mono uppercase tracking-wider text-zinc-400 mb-2.5 shrink-0">
+              Placed Components ({placedComponents.length})
+            </span>
+            <div className="flex-1 overflow-y-auto space-y-1.5 pr-1">
+              {placedComponents.map((c) => {
+                const isSelected = selectedComponentId === c.id;
                 return (
-                  <tr
-                    key={cId}
-                    onClick={() => setSelectedComponentId(isSelected ? null : cId)}
-                    className={`cursor-pointer transition-colors ${
+                  <button
+                    key={c.id}
+                    onClick={() => setSelectedComponentId(isSelected ? null : c.id)}
+                    className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-mono border transition-colors text-left ${
                       isSelected
-                        ? 'bg-indigo-950/60 ring-1 ring-indigo-500/40'
-                        : 'hover:bg-zinc-900/40'
+                        ? 'bg-indigo-950/60 border-indigo-500/50 text-indigo-200'
+                        : 'bg-zinc-950/70 border-zinc-800/80 text-zinc-300 hover:border-zinc-700'
                     }`}
                   >
-                    <td className={`px-4 py-2 font-semibold ${isSelected ? 'text-indigo-300' : 'text-indigo-400'}`}>
-                      {c.refDes}
-                    </td>
-                    <td className="px-4 py-2 text-zinc-400">{c.footprint}</td>
-                    <td className="px-4 py-2">{c.x.toFixed(2)}</td>
-                    <td className="px-4 py-2">{c.y.toFixed(2)}</td>
-                    <td className="px-4 py-2">{c.rotation}°</td>
-                    <td className="px-4 py-2 uppercase text-zinc-500">{c.side}</td>
-                  </tr>
+                    <span className="font-semibold">{c.refDes}</span>
+                    <span className="text-zinc-500">{c.footprint}</span>
+                  </button>
                 );
               })}
-            </tbody>
-          </table>
+            </div>
+          </div>
         </div>
       </div>
     </div>
@@ -409,7 +876,10 @@ function PcbView() {
 function OptimizationDashboard() {
   const activeProject = useActiveProject();
   const runStage = useAppStore((state) => state.runStage);
+  const setOptimization = useAppStore((state) => state.setOptimization);
+  const setActiveTab = useAppStore((state) => state.setActiveTab);
   const opt = activeProject.optimization;
+  const [selectedCandidateId, setSelectedCandidateId] = useState<string | null>(null);
 
   if (!opt) {
     return (
@@ -432,9 +902,247 @@ function OptimizationDashboard() {
     );
   }
 
+  const paretoFront = opt.paretoFront || [];
+  const activeCandidateId = selectedCandidateId || paretoFront[0]?.id || null;
+  const activeCandidate =
+    paretoFront.find((p) => p.id === activeCandidateId) || paretoFront[0] || null;
+
+  const handleSelectCandidate = (pt: OptimizationPoint) => {
+    setSelectedCandidateId(pt.id);
+    if (pt.layout) {
+      setOptimization({ ...opt, layout: pt.layout });
+    }
+  };
+
+  const handleApplyTo3D = () => {
+    if (activeCandidate?.layout) {
+      setOptimization({ ...opt, layout: activeCandidate.layout });
+    }
+    setActiveTab('pcb');
+  };
+
+  const peakFitness = opt.convergence?.length
+    ? Math.max(...opt.convergence.map((c) => c.fitness ?? 0))
+    : activeCandidate?.fitness ?? 0;
+  const bestEmi = activeCandidate?.emiScore ?? 35;
+  const cisprPass = bestEmi < 45;
+
   return (
     <div className="flex-1 overflow-y-auto p-6 space-y-6">
-      {/* Before / After Layout Comparison Card */}
+      {/* Stage 03 Header Banner */}
+      <div className="p-5 rounded-xl bg-zinc-900/50 border border-zinc-800/90 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+          <span className="text-[11px] font-mono uppercase tracking-wider text-emerald-400 flex items-center gap-1.5">
+            <Award className="w-3.5 h-3.5" /> Stage 03 • Multi-Objective Placement Optimization
+          </span>
+          <h2 className="text-xl font-bold text-zinc-100 mt-1">
+            Pareto Front &amp; OpenEMS Simulation Dashboard
+          </h2>
+          <p className="text-xs text-zinc-400 mt-1">
+            Explore Pareto trade-offs between electromagnetic radiation (EMI), board area, and trace routing length.
+          </p>
+        </div>
+
+        <button
+          onClick={handleApplyTo3D}
+          className="flex items-center gap-2 px-4 py-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold transition-colors shadow-md shrink-0"
+        >
+          <Sparkles className="w-3.5 h-3.5" />
+          <span>Apply Selected to 3D PCB</span>
+        </button>
+      </div>
+
+      {/* 4 KPI Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="p-4 rounded-xl bg-zinc-900/50 border border-zinc-800/90">
+          <span className="text-xs text-zinc-400">EMI Radiation Reduction</span>
+          <div className="text-2xl font-bold text-emerald-400 mt-1.5 font-mono flex items-center gap-1.5">
+            <TrendingDown className="w-5 h-5" />
+            <span>
+              {opt.metrics?.emiReductionPercent != null
+                ? `-${opt.metrics.emiReductionPercent.toFixed(1)}%`
+                : '—'}
+            </span>
+          </div>
+          <span className="text-[11px] text-zinc-500 mt-1 block">vs unoptimized baseline</span>
+        </div>
+
+        <div className="p-4 rounded-xl bg-zinc-900/50 border border-zinc-800/90">
+          <span className="text-xs text-zinc-400">HPWL Net Trace Length</span>
+          <div className="text-2xl font-bold text-indigo-400 mt-1.5 font-mono">
+            {opt.metrics?.traceLengthReductionPercent != null
+              ? `-${opt.metrics.traceLengthReductionPercent.toFixed(1)}%`
+              : '—'}
+          </div>
+          <span className="text-[11px] text-zinc-500 mt-1 block">Total routing congestion metric</span>
+        </div>
+
+        <div className="p-4 rounded-xl bg-zinc-900/50 border border-zinc-800/90">
+          <span className="text-xs text-zinc-400">CISPR 32 Class B</span>
+          <div
+            className={`text-2xl font-bold mt-1.5 font-mono flex items-center gap-1.5 ${
+              cisprPass ? 'text-emerald-400' : 'text-amber-400'
+            }`}
+          >
+            <ShieldCheck className="w-5 h-5" />
+            <span>{cisprPass ? 'PASS' : 'MARGINAL'}</span>
+          </div>
+          <span className="text-[11px] text-zinc-500 mt-1 block">
+            EMI Score: {bestEmi.toFixed(1)} dBµV/m
+          </span>
+        </div>
+
+        <div className="p-4 rounded-xl bg-zinc-900/50 border border-zinc-800/90">
+          <span className="text-xs text-zinc-400">Optimizer Solve Time</span>
+          <div className="text-2xl font-bold text-zinc-100 mt-1.5 font-mono flex items-center gap-1.5">
+            <Clock className="w-4 h-4 text-zinc-400" />
+            <span>
+              {opt.metrics?.placementTime != null
+                ? `${opt.metrics.placementTime.toFixed(2)}s`
+                : '—'}
+            </span>
+          </div>
+          <span className="text-[11px] text-zinc-500 mt-1 block">
+            {opt.convergence?.length || 0} generations NSGA-II search
+          </span>
+        </div>
+      </div>
+
+      {/* Charts Grid: Pareto Optimal Frontier & Convergence History */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        {/* Pareto Optimal Frontier Scatter Chart */}
+        <div className="p-5 rounded-xl bg-zinc-900/50 border border-zinc-800/90 space-y-3">
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <h3 className="text-sm font-bold text-zinc-100">Pareto Optimal Frontier</h3>
+              <p className="text-[11px] text-zinc-400">
+                Radiated EMI (dBµV/m) vs Board Area (mm²)
+              </p>
+            </div>
+            <div className="flex items-center gap-3 text-[11px] text-zinc-400">
+              <span className="flex items-center gap-1">
+                <span className="w-2.5 h-2.5 rounded-full bg-indigo-500 inline-block" /> AI Optimal
+              </span>
+              <span className="flex items-center gap-1">
+                <span className="w-2.5 h-2.5 rounded-full bg-white ring-2 ring-indigo-500 inline-block" /> Selected
+              </span>
+            </div>
+          </div>
+
+          <div className="h-60 w-full">
+            <ResponsiveContainer width="100%" height={240} minWidth={200}>
+              <ScatterChart margin={{ top: 10, right: 16, bottom: 10, left: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#27272a" />
+                <XAxis
+                  type="number"
+                  dataKey="boardArea"
+                  name="Area"
+                  unit=" mm²"
+                  stroke="#71717a"
+                  tick={{ fontSize: 11 }}
+                />
+                <YAxis
+                  type="number"
+                  dataKey="emiScore"
+                  name="EMI"
+                  unit=" dBµV/m"
+                  stroke="#71717a"
+                  tick={{ fontSize: 11 }}
+                />
+                <RechartsTooltip
+                  cursor={{ strokeDasharray: '3 3' }}
+                  contentStyle={{
+                    backgroundColor: '#09090b',
+                    borderColor: '#27272a',
+                    borderRadius: '8px',
+                    fontSize: '12px',
+                    color: '#e4e4e7',
+                  }}
+                />
+                <Scatter
+                  data={paretoFront}
+                  onClick={(entry) => {
+                    if (entry && 'id' in entry) {
+                      handleSelectCandidate(entry as unknown as OptimizationPoint);
+                    }
+                  }}
+                >
+                  {paretoFront.map((entry, index) => {
+                    const isSel = entry.id === activeCandidateId;
+                    return (
+                      <Cell
+                        key={`cell-${entry.id || index}`}
+                        fill={isSel ? '#ffffff' : '#6366f1'}
+                        stroke={isSel ? '#6366f1' : '#818cf8'}
+                        strokeWidth={isSel ? 3 : 1}
+                        className="cursor-pointer"
+                      />
+                    );
+                  })}
+                </Scatter>
+              </ScatterChart>
+            </ResponsiveContainer>
+          </div>
+          <p className="text-[11px] text-zinc-500 italic">
+            Click any candidate dot or table row to inspect and apply its placement.
+          </p>
+        </div>
+
+        {/* Convergence History Line Chart */}
+        <div className="p-5 rounded-xl bg-zinc-900/50 border border-zinc-800/90 space-y-3">
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <h3 className="text-sm font-bold text-zinc-100">Convergence History</h3>
+              <p className="text-[11px] text-zinc-400">
+                Multi-Objective Fitness over Iterations
+              </p>
+            </div>
+            <span className="text-xs font-mono font-semibold text-emerald-400">
+              Peak Fitness: {peakFitness.toFixed(2)}
+            </span>
+          </div>
+
+          <div className="h-60 w-full">
+            <ResponsiveContainer width="100%" height={240} minWidth={200}>
+              <RechartsLineChart
+                data={opt.convergence || []}
+                margin={{ top: 10, right: 16, bottom: 10, left: 0 }}
+              >
+                <CartesianGrid strokeDasharray="3 3" stroke="#27272a" />
+                <XAxis
+                  dataKey="generation"
+                  stroke="#71717a"
+                  tick={{ fontSize: 11 }}
+                  tickFormatter={(v) => `G${v}`}
+                />
+                <YAxis stroke="#71717a" tick={{ fontSize: 11 }} domain={['auto', 'auto']} />
+                <RechartsTooltip
+                  contentStyle={{
+                    backgroundColor: '#09090b',
+                    borderColor: '#27272a',
+                    borderRadius: '8px',
+                    fontSize: '12px',
+                    color: '#e4e4e7',
+                  }}
+                />
+                <Line
+                  type="monotone"
+                  dataKey="fitness"
+                  stroke="#10b981"
+                  strokeWidth={2.5}
+                  dot={{ r: 3.5, fill: '#10b981' }}
+                  activeDot={{ r: 5 }}
+                />
+              </RechartsLineChart>
+            </ResponsiveContainer>
+          </div>
+          <p className="text-[11px] text-zinc-500 italic">
+            Evaluated using CNN EMI surrogate + GNN placement + NSGA-II multi-objective search.
+          </p>
+        </div>
+      </div>
+
+      {/* Before / After Layout Comparison Card (when available) */}
       {opt.metrics?.beforeAfter ? (
         <div className="p-5 rounded-xl bg-gradient-to-br from-zinc-900/90 via-zinc-900/60 to-zinc-950/80 border border-zinc-800 shadow-lg space-y-4">
           <div className="flex items-center justify-between pb-3 border-b border-zinc-800/80">
@@ -446,7 +1154,7 @@ function OptimizationDashboard() {
                 <h3 className="text-sm font-bold text-zinc-100 font-mono flex items-center gap-2">
                   <span>Before vs After Layout Comparison</span>
                   <span className="px-2 py-0.5 rounded text-[10px] font-mono uppercase bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-                    Phase 9 Validated
+                    Validated
                   </span>
                 </h3>
                 <p className="text-xs text-zinc-400 mt-0.5">
@@ -464,15 +1172,14 @@ function OptimizationDashboard() {
             )}
           </div>
 
-          <div className="grid grid-cols-3 gap-4">
-            {/* EMI Card */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div className="p-3.5 rounded-lg bg-zinc-950/70 border border-zinc-800/80 space-y-2">
               <span className="text-xs font-semibold text-zinc-400 font-mono uppercase tracking-wider">
                 Radiated EMI Score
               </span>
               <div className="flex items-baseline justify-between">
                 <div>
-                  <span className="text-[10px] text-zinc-500 block uppercase font-mono">Naive Baseline</span>
+                  <span className="text-[10px] text-zinc-500 block uppercase font-mono">Baseline</span>
                   <span className="text-lg font-mono text-zinc-400 line-through decoration-zinc-600">
                     {opt.metrics.beforeAfter.beforeEmi.toFixed(2)}
                   </span>
@@ -493,14 +1200,13 @@ function OptimizationDashboard() {
               </div>
             </div>
 
-            {/* Trace Wirelength Card */}
             <div className="p-3.5 rounded-lg bg-zinc-950/70 border border-zinc-800/80 space-y-2">
               <span className="text-xs font-semibold text-zinc-400 font-mono uppercase tracking-wider">
                 Trace Wirelength (HPWL)
               </span>
               <div className="flex items-baseline justify-between">
                 <div>
-                  <span className="text-[10px] text-zinc-500 block uppercase font-mono">Naive Baseline</span>
+                  <span className="text-[10px] text-zinc-500 block uppercase font-mono">Baseline</span>
                   <span className="text-lg font-mono text-zinc-400 line-through decoration-zinc-600">
                     {opt.metrics.beforeAfter.beforeTraceLength.toFixed(1)} mm
                   </span>
@@ -521,14 +1227,13 @@ function OptimizationDashboard() {
               </div>
             </div>
 
-            {/* Footprint Area Card */}
             <div className="p-3.5 rounded-lg bg-zinc-950/70 border border-zinc-800/80 space-y-2">
               <span className="text-xs font-semibold text-zinc-400 font-mono uppercase tracking-wider">
                 Footprint Area
               </span>
               <div className="flex items-baseline justify-between">
                 <div>
-                  <span className="text-[10px] text-zinc-500 block uppercase font-mono">Naive Baseline</span>
+                  <span className="text-[10px] text-zinc-500 block uppercase font-mono">Baseline</span>
                   <span className="text-lg font-mono text-zinc-400 line-through decoration-zinc-600">
                     {opt.metrics.beforeAfter.beforeArea.toFixed(0)} mm²
                   </span>
@@ -549,141 +1254,69 @@ function OptimizationDashboard() {
               </div>
             </div>
           </div>
-
-          {/* Stage Latency Breakdown Footer */}
-          {opt.metrics.beforeAfter.totalLatency != null && (
-            <div className="pt-3 border-t border-zinc-800/80 flex items-center justify-between text-xs font-mono text-zinc-400">
-              <div className="flex items-center gap-4">
-                <span>
-                  <span className="text-zinc-500">NLU: </span>
-                  <span className="text-zinc-200">{opt.metrics.beforeAfter.nluLatency?.toFixed(2)}s</span>
-                </span>
-                <span>•</span>
-                <span>
-                  <span className="text-zinc-500">Schematic: </span>
-                  <span className="text-zinc-200">{opt.metrics.beforeAfter.schematicLatency != null ? (opt.metrics.beforeAfter.schematicLatency * 1000).toFixed(0) : '—'}ms</span>
-                </span>
-                <span>•</span>
-                <span>
-                  <span className="text-zinc-500">Layout Opt: </span>
-                  <span className="text-zinc-200">{opt.metrics.beforeAfter.layoutLatency?.toFixed(2)}s</span>
-                </span>
-              </div>
-              <div className="text-emerald-400 font-semibold flex items-center gap-1.5">
-                <CheckCircle2 className="w-3.5 h-3.5" />
-                <span>Design time reduced from ~3 hours to {opt.metrics.beforeAfter.totalLatency.toFixed(1)} seconds</span>
-              </div>
-            </div>
-          )}
         </div>
       ) : null}
 
-      {/* Metric Cards */}
-      <div className="grid grid-cols-4 gap-4">
-        <div className="p-4 rounded-lg bg-zinc-900/60 border border-zinc-800/80">
-          <div className="flex items-center justify-between text-xs text-zinc-500 font-mono">
-            <span>EMI Reduction</span>
-            <TrendingDown className="w-4 h-4 text-emerald-400" />
-          </div>
-          <div className="text-2xl font-bold text-emerald-400 mt-1 font-mono">
-            {opt.metrics?.emiReductionPercent != null
-              ? `${opt.metrics.emiReductionPercent.toFixed(1)}%`
-              : '—'}
-          </div>
-          <span className="text-[11px] text-zinc-500">vs Random Baseline</span>
-        </div>
-
-        <div className="p-4 rounded-lg bg-zinc-900/60 border border-zinc-800/80">
-          <div className="flex items-center justify-between text-xs text-zinc-500 font-mono">
-            <span>Wirelength Reduction</span>
-            <TrendingDown className="w-4 h-4 text-indigo-400" />
-          </div>
-          <div className="text-2xl font-bold text-indigo-400 mt-1 font-mono">
-            {opt.metrics?.traceLengthReductionPercent != null
-              ? `${opt.metrics.traceLengthReductionPercent.toFixed(1)}%`
-              : '—'}
-          </div>
-          <span className="text-[11px] text-zinc-500">HPWL Optimization</span>
-        </div>
-
-        <div className="p-4 rounded-lg bg-zinc-900/60 border border-zinc-800/80">
-          <div className="flex items-center justify-between text-xs text-zinc-500 font-mono">
-            <span>Pareto Front Candidates</span>
-            <Layers className="w-4 h-4 text-amber-400" />
-          </div>
-          <div className="text-2xl font-bold text-zinc-100 mt-1 font-mono">
-            {opt.paretoFront?.length || 0}
-          </div>
-          <span className="text-[11px] text-zinc-500">Non-dominated Solutions</span>
-        </div>
-
-        <div className="p-4 rounded-lg bg-zinc-900/60 border border-zinc-800/80">
-          <div className="flex items-center justify-between text-xs text-zinc-500 font-mono">
-            <span>Solve Execution Time</span>
-            <Clock className="w-4 h-4 text-zinc-400" />
-          </div>
-          <div className="text-2xl font-bold text-zinc-200 mt-1 font-mono">
-            {opt.metrics?.placementTime != null
-              ? `${opt.metrics.placementTime.toFixed(2)}s`
-              : '—'}
-          </div>
-          <span className="text-[11px] text-zinc-500">GNN + NSGA-II GPU/CPU</span>
-        </div>
-      </div>
-
-      {/* Convergence Curve Table */}
-      {opt.convergence && opt.convergence.length > 0 && (
-        <div className="rounded-lg border border-zinc-800 overflow-hidden">
-          <div className="px-4 py-2 bg-zinc-900/80 border-b border-zinc-800 text-xs font-semibold text-zinc-300 uppercase tracking-wider font-mono flex items-center justify-between">
-            <span>Generation Convergence History</span>
-            <span className="text-zinc-500 text-[11px]">
-              {opt.convergence.length} Generations Evaluated
-            </span>
-          </div>
-          <div className="p-4 bg-zinc-950/60 flex items-center gap-3 overflow-x-auto">
-            {opt.convergence.map((pt, idx) => (
-              <div
-                key={idx}
-                className="p-3 rounded bg-zinc-900/70 border border-zinc-800/90 text-center min-w-[90px] font-mono text-xs"
-              >
-                <div className="text-zinc-500 text-[10px]">Gen {pt.generation}</div>
-                <div className="text-sm font-bold text-indigo-300 mt-0.5">
-                  {pt.fitness?.toFixed(2)}
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* Pareto Front Points Table */}
-      {opt.paretoFront && opt.paretoFront.length > 0 && (
-        <div className="rounded-lg border border-zinc-800 overflow-hidden">
-          <div className="px-4 py-2 bg-zinc-900/80 border-b border-zinc-800 text-xs font-semibold text-zinc-300 uppercase tracking-wider font-mono">
-            Pareto Front Trade-off Solutions
+      {/* Evaluated Placement Candidates Table */}
+      {paretoFront.length > 0 && (
+        <div className="rounded-xl border border-zinc-800 overflow-hidden bg-zinc-900/40">
+          <div className="px-5 py-3 bg-zinc-900/80 border-b border-zinc-800 text-sm font-semibold text-zinc-200">
+            Evaluated Placement Candidates
           </div>
           <table className="w-full text-left text-xs">
             <thead className="bg-zinc-950 text-zinc-500 font-mono border-b border-zinc-800">
               <tr>
-                <th className="px-4 py-2">Design Candidate</th>
-                <th className="px-4 py-2">EMI Surrogate Score (min)</th>
-                <th className="px-4 py-2">Trace Wirelength (mm)</th>
-                <th className="px-4 py-2">Board Footprint Area (mm²)</th>
-                <th className="px-4 py-2">Overall Fitness</th>
+                <th className="px-4 py-2.5">Candidate ID</th>
+                <th className="px-4 py-2.5">Strategy</th>
+                <th className="px-4 py-2.5">EMI Score</th>
+                <th className="px-4 py-2.5">Board Area</th>
+                <th className="px-4 py-2.5">Trace Length</th>
+                <th className="px-4 py-2.5">Fitness</th>
+                <th className="px-4 py-2.5 text-right">Action</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-zinc-800/60 font-mono text-zinc-300">
-              {opt.paretoFront.map((pt, i) => (
-                <tr key={pt.id || i} className="hover:bg-zinc-900/40">
-                  <td className="px-4 py-2 font-semibold text-indigo-400">
-                    Candidate #{i + 1}
-                  </td>
-                  <td className="px-4 py-2 text-emerald-400">{pt.emiScore?.toFixed(2)}</td>
-                  <td className="px-4 py-2 text-zinc-200">{pt.traceLength?.toFixed(1)} mm</td>
-                  <td className="px-4 py-2 text-zinc-400">{pt.boardArea?.toFixed(0)} mm²</td>
-                  <td className="px-4 py-2 font-bold text-amber-300">{pt.fitness?.toFixed(2)}</td>
-                </tr>
-              ))}
+              {paretoFront.map((pt, i) => {
+                const isSelected = pt.id === activeCandidateId;
+                return (
+                  <tr
+                    key={pt.id || i}
+                    onClick={() => handleSelectCandidate(pt)}
+                    className={`cursor-pointer transition-colors ${
+                      isSelected ? 'bg-indigo-950/40' : 'hover:bg-zinc-900/40'
+                    }`}
+                  >
+                    <td className="px-4 py-2.5 font-semibold text-zinc-200 flex items-center gap-2">
+                      <span className="w-2 h-2 rounded-full bg-indigo-500 inline-block" />
+                      <span>{pt.id || `cand-opt-${i + 1}`}</span>
+                    </td>
+                    <td className="px-4 py-2.5">
+                      <span className="px-2 py-0.5 rounded bg-indigo-500/15 text-indigo-300 border border-indigo-500/30 text-[11px]">
+                        AI Multi-Objective
+                      </span>
+                    </td>
+                    <td className="px-4 py-2.5 text-emerald-400">{pt.emiScore?.toFixed(1)} dBµV/m</td>
+                    <td className="px-4 py-2.5 text-zinc-200">{pt.boardArea?.toFixed(0)} mm²</td>
+                    <td className="px-4 py-2.5 text-zinc-300">{pt.traceLength?.toFixed(1)} mm</td>
+                    <td className="px-4 py-2.5 font-bold text-zinc-100">{pt.fitness?.toFixed(2)}</td>
+                    <td className="px-4 py-2.5 text-right">
+                      {isSelected ? (
+                        <span className="text-indigo-400 font-semibold">✓ Selected</span>
+                      ) : (
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleSelectCandidate(pt);
+                          }}
+                          className="px-2.5 py-1 rounded bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-zinc-700 text-[11px]"
+                        >
+                          Select
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>

@@ -33,7 +33,7 @@ export async function POST(req: Request) {
           },
         });
       }
-    } catch (_err) {
+    } catch {
       // Backend URL unreachable
     }
   }
@@ -91,7 +91,7 @@ export async function POST(req: Request) {
                 return {
                   success: true,
                   spec: data.spec,
-                  message: "Successfully parsed the specification. You should confirm these details with the user."
+                  message: "Successfully parsed the specification. The workspace is now automatically synthesizing the schematic and running the GNN + NSGA-II PCB layout optimization."
                 };
               } else if (response.status === 400 && data.detail && data.detail.includes("Under-confident")) {
                 // Legacy fallback path (regex parser)
@@ -109,8 +109,9 @@ export async function POST(req: Request) {
               } else {
                 return { success: false, error: data.detail || "Validation failed." };
               }
-            } catch (err: any) {
-              return { success: false, error: err.message };
+            } catch (err: unknown) {
+              const message = err instanceof Error ? err.message : String(err);
+              return { success: false, error: message };
             }
           }
         })
@@ -129,9 +130,10 @@ Guidelines for error handling:
     });
 
     return result.toUIMessageStreamResponse();
-  } catch (err: any) {
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : "Failed to process chat request";
     return new Response(
-      JSON.stringify({ error: err.message || "Failed to process chat request" }),
+      JSON.stringify({ error: message }),
       { status: 500, headers: { "Content-Type": "application/json" } }
     );
   }

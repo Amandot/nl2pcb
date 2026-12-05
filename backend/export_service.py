@@ -15,6 +15,10 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Optional, Tuple, Dict, Any
 import numpy as np
+import subprocess
+import hashlib
+import tempfile
+import os
 from PIL import Image, ImageDraw
 
 from backend.models import ProjectState, CircuitSpec as APICircuitSpec, PCBLayout
@@ -225,3 +229,49 @@ def export_png(project: ProjectState) -> Tuple[bytes, str, str]:
     buf = io.BytesIO()
     img.save(buf, format="PNG")
     return buf.getvalue(), filename, media_type
+
+
+def export_glb(project: ProjectState) -> Tuple[bytes, str, str]:
+    """Returns (glb_bytes, filename, media_type)."""
+    filename = f"{_slugify(project.name)}.glb"
+    media_type = "model/gltf-binary"
+    
+    pcb_content, _, _ = export_kicad_pcb(project)
+    
+    # Cache based on PCB content hash
+    content_hash = hashlib.sha256(pcb_content.encode('utf-8')).hexdigest()
+    cache_dir = os.path.join(os.path.dirname(os.path.dirname(__file__)), "data", "rendered")
+    os.makedirs(cache_dir, exist_ok=True)
+    cache_file = os.path.join(cache_dir, f"{content_hash}.glb")
+    
+    if os.path.exists(cache_file):
+        with open(cache_file, "rb") as f:
+            return f.read(), filename, media_type
+
+    with tempfile.TemporaryDirectory() as tmpdir:
+        tmp_pcb = os.path.join(tmpdir, "board.kicad_pcb")
+        tmp_glb = os.path.join(tmpdir, "board.glb")
+        
+        with open(tmp_pcb, "w", encoding="utf-8") as f:
+            f.write(pcb_content)
+            
+        try:
+            subprocess.run([
+                "kicad-cli", "pcb", "export", "glb",
+                "--output", tmp_glb,
+                "--include-tracks", "--include-zones", "--include-pads", "--include-silkscreen",
+                "--subst-models",
+                tmp_pcb
+            ], check=True, capture_output=True)
+            
+            with open(tmp_glb, "rb") as f:
+                glb_bytes = f.read()
+                
+            # Save to cache
+            with open(cache_file, "wb") as f:
+                f.write(glb_bytes)
+                
+            return glb_bytes, filename, media_type
+        except subprocess.CalledProcessError as e:
+            raise Exception(f"kicad-cli export failed: {e.stderr.decode('utf-8', errors='ignore')}")
+

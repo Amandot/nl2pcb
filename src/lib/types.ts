@@ -46,10 +46,19 @@ export interface PCBComponent3D {
   footprint: string;
 }
 
+export interface RatsnestConnection {
+  netName: string;
+  fromRefDes: string;
+  fromPadXY: [number, number];
+  toRefDes: string;
+  toPadXY: [number, number];
+}
+
 export interface PCBLayout {
   width: number;
   height: number;
   components: PCBComponent3D[];
+  ratsnest?: RatsnestConnection[];
   rawKicadPcb?: string;
 }
 

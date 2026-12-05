@@ -11,8 +11,11 @@ import {
   SchematicGraph,
   OptimizationData,
   OptimizationPoint,
-  StageStatus,
 } from '../types';
+
+export type JobStageResult =
+  | { spec?: CircuitSpec; graph?: SchematicGraph }
+  | OptimizationData;
 
 export const BACKEND_URL =
   process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:8000';
@@ -25,7 +28,7 @@ export interface JobRunParams {
   project_id?: string;
   text?: string;
   spec?: CircuitSpec;
-  params?: Record<string, any>;
+  params?: Record<string, unknown>;
   generations?: number;
   pop_size?: number;
   seed?: number;
@@ -46,7 +49,7 @@ export interface JobStatusResponse {
   progress: number;
   step: string;
   logs: string[];
-  result?: any;
+  result?: JobStageResult;
   error?: string;
   created_at: string;
   updated_at: string;
@@ -70,8 +73,8 @@ export interface OptimizeJobStatusResponse {
   max_generations: number;
   current_fitness: number;
   convergence: { generation: number; fitness: number }[];
-  pareto_front: any[];
-  result?: any;
+  pareto_front: OptimizationPoint[];
+  result?: unknown;
   error?: string;
 }
 
@@ -84,12 +87,12 @@ export interface ReferenceExample {
 }
 
 export interface JobStreamHandlers {
-  onInit?: (data: any) => void;
+  onInit?: (data: Record<string, unknown>) => void;
   onStatus?: (data: { progress: number; step: string }) => void;
   onLog?: (log: string) => void;
   onConvergence?: (point: { generation: number; fitness: number }) => void;
   onParetoFront?: (points: OptimizationPoint[]) => void;
-  onComplete?: (result: any) => void;
+  onComplete?: (result: JobStageResult | undefined) => void;
   onError?: (error: string, stage?: string) => void;
 }
 
@@ -273,7 +276,7 @@ export function streamJob(
           if (pollingInterval) clearInterval(pollingInterval);
           handlers.onError?.(status.error || 'Job failed', status.stage);
         }
-      } catch (err: any) {
+      } catch {
         // Suppress temporary polling errors
       }
     }, 750);
@@ -341,7 +344,7 @@ export function streamJob(
         startPollingFallback();
       }
     };
-  } catch (err) {
+  } catch {
     startPollingFallback();
   }
 
