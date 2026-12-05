@@ -1,23 +1,30 @@
 {
   "id": "default-project",
-  "name": "12V-to-5V Synchronous Buck Converter",
+  "name": "RP2040 Minimalist Microcontroller Board",
   "spec": {
-    "topology": "buck",
-    "vin": "12V",
-    "vout": "5V",
-    "current": "2A",
-    "frequency": "500kHz",
-    "constraints": [],
-    "packagePreferences": []
+    "topology": "mcu_board",
+    "vin": "5V",
+    "vout": "3.3V",
+    "current": "0.5A",
+    "frequency": "12MHz",
+    "constraints": [
+      "Tightly couple crystal load caps",
+      "Decoupling caps < 2mm from VDD pins"
+    ],
+    "packagePreferences": [
+      "QFN-56",
+      "0402",
+      "0603"
+    ]
   },
   "schematic": {
     "nodes": [
       {
         "id": "U1",
-        "label": "U1 (BUCK_500k)",
-        "type": "SOT-23-6",
-        "value": "BUCK_500k",
-        "footprint": "SOT-23-6",
+        "label": "U1 (LDO_3.3V)",
+        "type": "SOT-223",
+        "value": "LDO_3.3V",
+        "footprint": "SOT-223",
         "tolerance": null,
         "position": {
           "x": 80.0,
@@ -29,9 +36,9 @@
       {
         "id": "CIN1",
         "label": "CIN1 (10uF)",
-        "type": "C1206",
+        "type": "C0805",
         "value": "10uF",
-        "footprint": "C1206",
+        "footprint": "C0805",
         "tolerance": null,
         "position": {
           "x": 200.0,
@@ -55,11 +62,11 @@
         "y": 80.0
       },
       {
-        "id": "L1",
-        "label": "L1 (1.5uH)",
-        "type": "L_SMD_6x6",
-        "value": "1.5uH",
-        "footprint": "L_SMD_6x6",
+        "id": "COUT1",
+        "label": "COUT1 (10uF)",
+        "type": "C0805",
+        "value": "10uF",
+        "footprint": "C0805",
         "tolerance": null,
         "position": {
           "x": 440.0,
@@ -69,48 +76,6 @@
         "y": 80.0
       },
       {
-        "id": "CBOOT",
-        "label": "CBOOT (100nF)",
-        "type": "C0402",
-        "value": "100nF",
-        "footprint": "C0402",
-        "tolerance": null,
-        "position": {
-          "x": 80.0,
-          "y": 170.0
-        },
-        "x": 80.0,
-        "y": 170.0
-      },
-      {
-        "id": "D1",
-        "label": "D1 (B340A)",
-        "type": "D_SMA",
-        "value": "B340A",
-        "footprint": "D_SMA",
-        "tolerance": null,
-        "position": {
-          "x": 200.0,
-          "y": 170.0
-        },
-        "x": 200.0,
-        "y": 170.0
-      },
-      {
-        "id": "COUT1",
-        "label": "COUT1 (10.0uF)",
-        "type": "C1206",
-        "value": "10.0uF",
-        "footprint": "C1206",
-        "tolerance": null,
-        "position": {
-          "x": 320.0,
-          "y": 170.0
-        },
-        "x": 320.0,
-        "y": 170.0
-      },
-      {
         "id": "COUT2",
         "label": "COUT2 (100nF)",
         "type": "C0603",
@@ -118,39 +83,39 @@
         "footprint": "C0603",
         "tolerance": null,
         "position": {
-          "x": 440.0,
+          "x": 80.0,
           "y": 170.0
         },
-        "x": 440.0,
+        "x": 80.0,
         "y": 170.0
       },
       {
-        "id": "RFB1",
-        "label": "RFB1 (25.88k)",
+        "id": "R1",
+        "label": "R1 (1.0k)",
         "type": "R0603",
-        "value": "25.88k",
-        "footprint": "R0603",
-        "tolerance": null,
-        "position": {
-          "x": 80.0,
-          "y": 260.0
-        },
-        "x": 80.0,
-        "y": 260.0
-      },
-      {
-        "id": "RFB2",
-        "label": "RFB2 (10.0k)",
-        "type": "R0603",
-        "value": "10.0k",
+        "value": "1.0k",
         "footprint": "R0603",
         "tolerance": null,
         "position": {
           "x": 200.0,
-          "y": 260.0
+          "y": 170.0
         },
         "x": 200.0,
-        "y": 260.0
+        "y": 170.0
+      },
+      {
+        "id": "R2",
+        "label": "R2 (1.3k)",
+        "type": "R0603",
+        "value": "1.3k",
+        "footprint": "R0603",
+        "tolerance": null,
+        "position": {
+          "x": 320.0,
+          "y": 170.0
+        },
+        "x": 320.0,
+        "y": 170.0
       },
       {
         "id": "J_IN",
@@ -160,11 +125,11 @@
         "footprint": "CONN_HDR_1x4",
         "tolerance": null,
         "position": {
-          "x": 320.0,
-          "y": 260.0
+          "x": 440.0,
+          "y": 170.0
         },
-        "x": 320.0,
-        "y": 260.0
+        "x": 440.0,
+        "y": 170.0
       },
       {
         "id": "J_OUT",
@@ -174,27 +139,19 @@
         "footprint": "CONN_HDR_1x4",
         "tolerance": null,
         "position": {
-          "x": 440.0,
+          "x": 80.0,
           "y": 260.0
         },
-        "x": 440.0,
+        "x": 80.0,
         "y": 260.0
       }
     ],
     "edges": [
       {
-        "id": "VIN_U1_U1",
-        "source": "U1",
-        "target": "U1",
-        "source_pin": "4",
-        "target_pin": "5",
-        "netName": "VIN"
-      },
-      {
         "id": "VIN_U1_CIN1",
         "source": "U1",
         "target": "CIN1",
-        "source_pin": "4",
+        "source_pin": "3",
         "target_pin": "1",
         "netName": "VIN"
       },
@@ -202,7 +159,7 @@
         "id": "VIN_U1_CIN2",
         "source": "U1",
         "target": "CIN2",
-        "source_pin": "4",
+        "source_pin": "3",
         "target_pin": "1",
         "netName": "VIN"
       },
@@ -210,189 +167,139 @@
         "id": "VIN_U1_J_IN",
         "source": "U1",
         "target": "J_IN",
-        "source_pin": "4",
+        "source_pin": "3",
         "target_pin": "1",
         "netName": "VIN"
       },
       {
-        "id": "GND_U1_CIN1",
-        "source": "U1",
-        "target": "CIN1",
-        "source_pin": "2",
-        "target_pin": "2",
-        "netName": "GND"
-      },
-      {
-        "id": "GND_U1_CIN2",
-        "source": "U1",
+        "id": "GND_CIN1_CIN2",
+        "source": "CIN1",
         "target": "CIN2",
         "source_pin": "2",
         "target_pin": "2",
         "netName": "GND"
       },
       {
-        "id": "GND_U1_D1",
-        "source": "U1",
-        "target": "D1",
-        "source_pin": "2",
-        "target_pin": "1",
-        "netName": "GND"
-      },
-      {
-        "id": "GND_U1_COUT1",
-        "source": "U1",
+        "id": "GND_CIN1_COUT1",
+        "source": "CIN1",
         "target": "COUT1",
         "source_pin": "2",
         "target_pin": "2",
         "netName": "GND"
       },
       {
-        "id": "GND_U1_COUT2",
-        "source": "U1",
+        "id": "GND_CIN1_COUT2",
+        "source": "CIN1",
         "target": "COUT2",
         "source_pin": "2",
         "target_pin": "2",
         "netName": "GND"
       },
       {
-        "id": "GND_U1_RFB2",
-        "source": "U1",
-        "target": "RFB2",
+        "id": "GND_CIN1_R2",
+        "source": "CIN1",
+        "target": "R2",
         "source_pin": "2",
         "target_pin": "2",
         "netName": "GND"
       },
       {
-        "id": "GND_U1_J_IN",
-        "source": "U1",
+        "id": "GND_CIN1_J_IN",
+        "source": "CIN1",
         "target": "J_IN",
         "source_pin": "2",
         "target_pin": "2",
         "netName": "GND"
       },
       {
-        "id": "GND_U1_J_OUT",
-        "source": "U1",
+        "id": "GND_CIN1_J_OUT",
+        "source": "CIN1",
         "target": "J_OUT",
         "source_pin": "2",
         "target_pin": "2",
         "netName": "GND"
       },
       {
-        "id": "SW_U1_L1",
+        "id": "VOUT_U1_U1",
         "source": "U1",
-        "target": "L1",
-        "source_pin": "6",
-        "target_pin": "1",
-        "netName": "SW"
+        "target": "U1",
+        "source_pin": "2",
+        "target_pin": "4",
+        "netName": "VOUT"
       },
       {
-        "id": "SW_U1_CBOOT",
+        "id": "VOUT_U1_COUT1",
         "source": "U1",
-        "target": "CBOOT",
-        "source_pin": "6",
-        "target_pin": "1",
-        "netName": "SW"
-      },
-      {
-        "id": "SW_U1_D1",
-        "source": "U1",
-        "target": "D1",
-        "source_pin": "6",
-        "target_pin": "2",
-        "netName": "SW"
-      },
-      {
-        "id": "BOOT_U1_CBOOT",
-        "source": "U1",
-        "target": "CBOOT",
-        "source_pin": "1",
-        "target_pin": "2",
-        "netName": "BOOT"
-      },
-      {
-        "id": "VOUT_L1_COUT1",
-        "source": "L1",
         "target": "COUT1",
         "source_pin": "2",
         "target_pin": "1",
         "netName": "VOUT"
       },
       {
-        "id": "VOUT_L1_COUT2",
-        "source": "L1",
+        "id": "VOUT_U1_COUT2",
+        "source": "U1",
         "target": "COUT2",
         "source_pin": "2",
         "target_pin": "1",
         "netName": "VOUT"
       },
       {
-        "id": "VOUT_L1_RFB1",
-        "source": "L1",
-        "target": "RFB1",
+        "id": "VOUT_U1_R1",
+        "source": "U1",
+        "target": "R1",
         "source_pin": "2",
         "target_pin": "1",
         "netName": "VOUT"
       },
       {
-        "id": "VOUT_L1_J_OUT",
-        "source": "L1",
+        "id": "VOUT_U1_J_OUT",
+        "source": "U1",
         "target": "J_OUT",
         "source_pin": "2",
         "target_pin": "1",
         "netName": "VOUT"
       },
       {
-        "id": "FB_U1_RFB1",
+        "id": "ADJ_U1_R1",
         "source": "U1",
-        "target": "RFB1",
-        "source_pin": "3",
+        "target": "R1",
+        "source_pin": "1",
         "target_pin": "2",
-        "netName": "FB"
+        "netName": "ADJ"
       },
       {
-        "id": "FB_U1_RFB2",
+        "id": "ADJ_U1_R2",
         "source": "U1",
-        "target": "RFB2",
-        "source_pin": "3",
+        "target": "R2",
+        "source_pin": "1",
         "target_pin": "1",
-        "netName": "FB"
+        "netName": "ADJ"
       }
     ],
-    "rawKicadSch": "(kicad_sch\n  (version 20230121)\n  (generator \"nl2pcb\")\n  (generator_version \"1.0\")\n  (uuid \"009ea273-5bf1-474b-a78e-a0d875c6c7e7\")\n  (paper \"A4\")\n  (title_block\n    (title \"12V-to-5V Synchronous Buck Converter\")\n    (date \"2026-12-05\")\n    (company \"NL2PCB Automated AI Synthesizer\")\n  )\n  (symbol (lib_id \"Device:SOT-23-6\") (at 80.00 80.00 0) (unit 1)\n    (in_bom yes) (on_board yes) (dnp no)\n    (uuid \"287b01fe-5c26-4f45-bc75-795d77d60104\")\n    (property \"Reference\" \"U1\" (at 80.00 77.00 0) (effects (font (size 1.27 1.27))))\n    (property \"Value\" \"BUCK_500k\" (at 80.00 83.00 0) (effects (font (size 1.27 1.27))))\n    (property \"Footprint\" \"SOT-23-6\" (at 80.00 80.00 0) (effects (font (size 1.27 1.27)) (hide yes)))\n  )\n  (symbol (lib_id \"Device:C1206\") (at 200.00 80.00 0) (unit 1)\n    (in_bom yes) (on_board yes) (dnp no)\n    (uuid \"ce2b2f53-896d-4bcb-8d22-f94520efe3dd\")\n    (property \"Reference\" \"CIN1\" (at 200.00 77.00 0) (effects (font (size 1.27 1.27))))\n    (property \"Value\" \"10uF\" (at 200.00 83.00 0) (effects (font (size 1.27 1.27))))\n    (property \"Footprint\" \"C1206\" (at 200.00 80.00 0) (effects (font (size 1.27 1.27)) (hide yes)))\n  )\n  (symbol (lib_id \"Device:C0603\") (at 320.00 80.00 0) (unit 1)\n    (in_bom yes) (on_board yes) (dnp no)\n    (uuid \"22b8c2cc-3507-4ef0-9e5f-91857669fe21\")\n    (property \"Reference\" \"CIN2\" (at 320.00 77.00 0) (effects (font (size 1.27 1.27))))\n    (property \"Value\" \"100nF\" (at 320.00 83.00 0) (effects (font (size 1.27 1.27))))\n    (property \"Footprint\" \"C0603\" (at 320.00 80.00 0) (effects (font (size 1.27 1.27)) (hide yes)))\n  )\n  (symbol (lib_id \"Device:L_SMD_6x6\") (at 440.00 80.00 0) (unit 1)\n    (in_bom yes) (on_board yes) (dnp no)\n    (uuid \"cdce75d1-0156-4045-a243-423c063fa26a\")\n    (property \"Reference\" \"L1\" (at 440.00 77.00 0) (effects (font (size 1.27 1.27))))\n    (property \"Value\" \"1.5uH\" (at 440.00 83.00 0) (effects (font (size 1.27 1.27))))\n    (property \"Footprint\" \"L_SMD_6x6\" (at 440.00 80.00 0) (effects (font (size 1.27 1.27)) (hide yes)))\n  )\n  (symbol (lib_id \"Device:C0402\") (at 80.00 170.00 0) (unit 1)\n    (in_bom yes) (on_board yes) (dnp no)\n    (uuid \"fc98315a-de0a-4603-bf63-7eac941d5874\")\n    (property \"Reference\" \"CBOOT\" (at 80.00 167.00 0) (effects (font (size 1.27 1.27))))\n    (property \"Value\" \"100nF\" (at 80.00 173.00 0) (effects (font (size 1.27 1.27))))\n    (property \"Footprint\" \"C0402\" (at 80.00 170.00 0) (effects (font (size 1.27 1.27)) (hide yes)))\n  )\n  (symbol (lib_id \"Device:D_SMA\") (at 200.00 170.00 0) (unit 1)\n    (in_bom yes) (on_board yes) (dnp no)\n    (uuid \"434491ec-c11e-4c67-9f84-cee1e12db765\")\n    (property \"Reference\" \"D1\" (at 200.00 167.00 0) (effects (font (size 1.27 1.27))))\n    (property \"Value\" \"B340A\" (at 200.00 173.00 0) (effects (font (size 1.27 1.27))))\n    (property \"Footprint\" \"D_SMA\" (at 200.00 170.00 0) (effects (font (size 1.27 1.27)) (hide yes)))\n  )\n  (symbol (lib_id \"Device:C1206\") (at 320.00 170.00 0) (unit 1)\n    (in_bom yes) (on_board yes) (dnp no)\n    (uuid \"d68e859b-0a54-4d26-994a-c8d96c881825\")\n    (property \"Reference\" \"COUT1\" (at 320.00 167.00 0) (effects (font (size 1.27 1.27))))\n    (property \"Value\" \"10.0uF\" (at 320.00 173.00 0) (effects (font (size 1.27 1.27))))\n    (property \"Footprint\" \"C1206\" (at 320.00 170.00 0) (effects (font (size 1.27 1.27)) (hide yes)))\n  )\n  (symbol (lib_id \"Device:C0603\") (at 440.00 170.00 0) (unit 1)\n    (in_bom yes) (on_board yes) (dnp no)\n    (uuid \"33d02bf0-4a3a-4c8d-bc4e-08020ef3f113\")\n    (property \"Reference\" \"COUT2\" (at 440.00 167.00 0) (effects (font (size 1.27 1.27))))\n    (property \"Value\" \"100nF\" (at 440.00 173.00 0) (effects (font (size 1.27 1.27))))\n    (property \"Footprint\" \"C0603\" (at 440.00 170.00 0) (effects (font (size 1.27 1.27)) (hide yes)))\n  )\n  (symbol (lib_id \"Device:R0603\") (at 80.00 260.00 0) (unit 1)\n    (in_bom yes) (on_board yes) (dnp no)\n    (uuid \"758fe9e0-d047-4536-8938-1cf457acfc78\")\n    (property \"Reference\" \"RFB1\" (at 80.00 257.00 0) (effects (font (size 1.27 1.27))))\n    (property \"Value\" \"25.88k\" (at 80.00 263.00 0) (effects (font (size 1.27 1.27))))\n    (property \"Footprint\" \"R0603\" (at 80.00 260.00 0) (effects (font (size 1.27 1.27)) (hide yes)))\n  )\n  (symbol (lib_id \"Device:R0603\") (at 200.00 260.00 0) (unit 1)\n    (in_bom yes) (on_board yes) (dnp no)\n    (uuid \"c9b8c8ab-4c7a-4c7f-9f0d-777a4ca46690\")\n    (property \"Reference\" \"RFB2\" (at 200.00 257.00 0) (effects (font (size 1.27 1.27))))\n    (property \"Value\" \"10.0k\" (at 200.00 263.00 0) (effects (font (size 1.27 1.27))))\n    (property \"Footprint\" \"R0603\" (at 200.00 260.00 0) (effects (font (size 1.27 1.27)) (hide yes)))\n  )\n  (symbol (lib_id \"Device:CONN_HDR_1x4\") (at 320.00 260.00 0) (unit 1)\n    (in_bom yes) (on_board yes) (dnp no)\n    (uuid \"10e907dc-8ce3-4d77-be19-8639710feb51\")\n    (property \"Reference\" \"J_IN\" (at 320.00 257.00 0) (effects (font (size 1.27 1.27))))\n    (property \"Value\" \"VIN_GND\" (at 320.00 263.00 0) (effects (font (size 1.27 1.27))))\n    (property \"Footprint\" \"CONN_HDR_1x4\" (at 320.00 260.00 0) (effects (font (size 1.27 1.27)) (hide yes)))\n  )\n  (symbol (lib_id \"Device:CONN_HDR_1x4\") (at 440.00 260.00 0) (unit 1)\n    (in_bom yes) (on_board yes) (dnp no)\n    (uuid \"48eeb242-e8b3-46bd-a453-de2eac76ab75\")\n    (property \"Reference\" \"J_OUT\" (at 440.00 257.00 0) (effects (font (size 1.27 1.27))))\n    (property \"Value\" \"VOUT_GND\" (at 440.00 263.00 0) (effects (font (size 1.27 1.27))))\n    (property \"Footprint\" \"CONN_HDR_1x4\" (at 440.00 260.00 0) (effects (font (size 1.27 1.27)) (hide yes)))\n  )\n  (wire (pts (xy 80.00 80.00) (xy 80.00 80.00)) (stroke (width 0) (type default)) (uuid \"72ba446f-594c-4457-a338-d726b3e09a7b\"))\n  (wire (pts (xy 80.00 80.00) (xy 200.00 80.00)) (stroke (width 0) (type default)) (uuid \"8ca415f4-8b12-4e3b-9a6d-f35dc75f9bae\"))\n  (wire (pts (xy 80.00 80.00) (xy 320.00 80.00)) (stroke (width 0) (type default)) (uuid \"e87ff7a4-4625-4894-bb44-a8c49ac46976\"))\n  (wire (pts (xy 80.00 80.00) (xy 320.00 260.00)) (stroke (width 0) (type default)) (uuid \"e200dec8-d1ab-41ef-ace4-d8e01ef1918d\"))\n  (wire (pts (xy 80.00 80.00) (xy 200.00 80.00)) (stroke (width 0) (type default)) (uuid \"79f6813f-d876-46c5-8842-462703e84fa3\"))\n  (wire (pts (xy 80.00 80.00) (xy 320.00 80.00)) (stroke (width 0) (type default)) (uuid \"7afd2a13-01a1-4f19-8c70-44bc996f6497\"))\n  (wire (pts (xy 80.00 80.00) (xy 200.00 170.00)) (stroke (width 0) (type default)) (uuid \"20b31f3f-6b50-4834-a873-6ec0b60b6fac\"))\n  (wire (pts (xy 80.00 80.00) (xy 320.00 170.00)) (stroke (width 0) (type default)) (uuid \"eee5e30e-7100-4712-8ee2-62b3ad25c50c\"))\n  (wire (pts (xy 80.00 80.00) (xy 440.00 170.00)) (stroke (width 0) (type default)) (uuid \"3a5fb23a-39f9-42ba-bc4f-bc33b40c0bef\"))\n  (wire (pts (xy 80.00 80.00) (xy 200.00 260.00)) (stroke (width 0) (type default)) (uuid \"97bccb27-5f51-4021-897e-572b4d255b50\"))\n  (wire (pts (xy 80.00 80.00) (xy 320.00 260.00)) (stroke (width 0) (type default)) (uuid \"3f4cbcba-6c3b-4473-aea2-efc6df827500\"))\n  (wire (pts (xy 80.00 80.00) (xy 440.00 260.00)) (stroke (width 0) (type default)) (uuid \"dd7fa061-2240-451a-9f62-3a7d17055a12\"))\n  (wire (pts (xy 80.00 80.00) (xy 440.00 80.00)) (stroke (width 0) (type default)) (uuid \"73562172-af28-46f8-aecd-88a3edd8fdf4\"))\n  (wire (pts (xy 80.00 80.00) (xy 80.00 170.00)) (stroke (width 0) (type default)) (uuid \"41b02a8b-f5af-4e4e-bb8a-353572495f6d\"))\n  (wire (pts (xy 80.00 80.00) (xy 200.00 170.00)) (stroke (width 0) (type default)) (uuid \"1a7c0aa4-1854-4f0e-9eea-3174f2049106\"))\n  (wire (pts (xy 80.00 80.00) (xy 80.00 170.00)) (stroke (width 0) (type default)) (uuid \"8e36db4b-9a54-400d-97ac-dbde5eddd2d8\"))\n  (wire (pts (xy 440.00 80.00) (xy 320.00 170.00)) (stroke (width 0) (type default)) (uuid \"8e5af366-cf79-4ee0-bc37-3f07c739b84d\"))\n  (wire (pts (xy 440.00 80.00) (xy 440.00 170.00)) (stroke (width 0) (type default)) (uuid \"b0518e23-aff8-4864-b3f2-7d4246a688f0\"))\n  (wire (pts (xy 440.00 80.00) (xy 80.00 260.00)) (stroke (width 0) (type default)) (uuid \"d14ca365-22c7-43fe-9c28-3fc78f8a7989\"))\n  (wire (pts (xy 440.00 80.00) (xy 440.00 260.00)) (stroke (width 0) (type default)) (uuid \"e6b4a84f-3a35-4b67-8a83-fd6611c72648\"))\n  (wire (pts (xy 80.00 80.00) (xy 80.00 260.00)) (stroke (width 0) (type default)) (uuid \"bdc698c0-fc82-4ba1-bbf7-d1cab299b1ec\"))\n  (wire (pts (xy 80.00 80.00) (xy 200.00 260.00)) (stroke (width 0) (type default)) (uuid \"1ce4147a-e8e4-4557-85f6-3db50d513d33\"))\n)"
+    "rawKicadSch": "(kicad_sch\n  (version 20230121)\n  (generator \"nl2pcb\")\n  (generator_version \"1.0\")\n  (uuid \"c10565e1-6543-4e3a-aa40-05318867fcb2\")\n  (paper \"A4\")\n  (title_block\n    (title \"RP2040 Minimalist Microcontroller Board\")\n    (date \"2026-12-05\")\n    (company \"NL2PCB Automated AI Synthesizer\")\n  )\n  (symbol (lib_id \"Device:SOT-223\") (at 80.00 80.00 0) (unit 1)\n    (in_bom yes) (on_board yes) (dnp no)\n    (uuid \"a8b02d89-0ee9-4cb9-997b-25ce076f8ef9\")\n    (property \"Reference\" \"U1\" (at 80.00 77.00 0) (effects (font (size 1.27 1.27))))\n    (property \"Value\" \"LDO_3.3V\" (at 80.00 83.00 0) (effects (font (size 1.27 1.27))))\n    (property \"Footprint\" \"SOT-223\" (at 80.00 80.00 0) (effects (font (size 1.27 1.27)) (hide yes)))\n  )\n  (symbol (lib_id \"Device:C0805\") (at 200.00 80.00 0) (unit 1)\n    (in_bom yes) (on_board yes) (dnp no)\n    (uuid \"5494424d-b69e-45d3-9b03-79c5b4669d5d\")\n    (property \"Reference\" \"CIN1\" (at 200.00 77.00 0) (effects (font (size 1.27 1.27))))\n    (property \"Value\" \"10uF\" (at 200.00 83.00 0) (effects (font (size 1.27 1.27))))\n    (property \"Footprint\" \"C0805\" (at 200.00 80.00 0) (effects (font (size 1.27 1.27)) (hide yes)))\n  )\n  (symbol (lib_id \"Device:C0603\") (at 320.00 80.00 0) (unit 1)\n    (in_bom yes) (on_board yes) (dnp no)\n    (uuid \"9df5c97f-1d58-4f29-8673-776bb3eb416c\")\n    (property \"Reference\" \"CIN2\" (at 320.00 77.00 0) (effects (font (size 1.27 1.27))))\n    (property \"Value\" \"100nF\" (at 320.00 83.00 0) (effects (font (size 1.27 1.27))))\n    (property \"Footprint\" \"C0603\" (at 320.00 80.00 0) (effects (font (size 1.27 1.27)) (hide yes)))\n  )\n  (symbol (lib_id \"Device:C0805\") (at 440.00 80.00 0) (unit 1)\n    (in_bom yes) (on_board yes) (dnp no)\n    (uuid \"69168c72-c262-4f7e-8039-27a931a76398\")\n    (property \"Reference\" \"COUT1\" (at 440.00 77.00 0) (effects (font (size 1.27 1.27))))\n    (property \"Value\" \"10uF\" (at 440.00 83.00 0) (effects (font (size 1.27 1.27))))\n    (property \"Footprint\" \"C0805\" (at 440.00 80.00 0) (effects (font (size 1.27 1.27)) (hide yes)))\n  )\n  (symbol (lib_id \"Device:C0603\") (at 80.00 170.00 0) (unit 1)\n    (in_bom yes) (on_board yes) (dnp no)\n    (uuid \"22a5200a-7632-4f8d-9798-2628b42b304b\")\n    (property \"Reference\" \"COUT2\" (at 80.00 167.00 0) (effects (font (size 1.27 1.27))))\n    (property \"Value\" \"100nF\" (at 80.00 173.00 0) (effects (font (size 1.27 1.27))))\n    (property \"Footprint\" \"C0603\" (at 80.00 170.00 0) (effects (font (size 1.27 1.27)) (hide yes)))\n  )\n  (symbol (lib_id \"Device:R0603\") (at 200.00 170.00 0) (unit 1)\n    (in_bom yes) (on_board yes) (dnp no)\n    (uuid \"1d8dcffa-80b2-4ed3-b0c2-11d94c4e6f7b\")\n    (property \"Reference\" \"R1\" (at 200.00 167.00 0) (effects (font (size 1.27 1.27))))\n    (property \"Value\" \"1.0k\" (at 200.00 173.00 0) (effects (font (size 1.27 1.27))))\n    (property \"Footprint\" \"R0603\" (at 200.00 170.00 0) (effects (font (size 1.27 1.27)) (hide yes)))\n  )\n  (symbol (lib_id \"Device:R0603\") (at 320.00 170.00 0) (unit 1)\n    (in_bom yes) (on_board yes) (dnp no)\n    (uuid \"83579758-f5ab-4a5a-846e-c30715443c58\")\n    (property \"Reference\" \"R2\" (at 320.00 167.00 0) (effects (font (size 1.27 1.27))))\n    (property \"Value\" \"1.3k\" (at 320.00 173.00 0) (effects (font (size 1.27 1.27))))\n    (property \"Footprint\" \"R0603\" (at 320.00 170.00 0) (effects (font (size 1.27 1.27)) (hide yes)))\n  )\n  (symbol (lib_id \"Device:CONN_HDR_1x4\") (at 440.00 170.00 0) (unit 1)\n    (in_bom yes) (on_board yes) (dnp no)\n    (uuid \"b74e0ff1-9d02-46dc-947f-bd4de8266cc3\")\n    (property \"Reference\" \"J_IN\" (at 440.00 167.00 0) (effects (font (size 1.27 1.27))))\n    (property \"Value\" \"VIN_GND\" (at 440.00 173.00 0) (effects (font (size 1.27 1.27))))\n    (property \"Footprint\" \"CONN_HDR_1x4\" (at 440.00 170.00 0) (effects (font (size 1.27 1.27)) (hide yes)))\n  )\n  (symbol (lib_id \"Device:CONN_HDR_1x4\") (at 80.00 260.00 0) (unit 1)\n    (in_bom yes) (on_board yes) (dnp no)\n    (uuid \"dd327197-5659-48dc-96f3-bbaf8ed18882\")\n    (property \"Reference\" \"J_OUT\" (at 80.00 257.00 0) (effects (font (size 1.27 1.27))))\n    (property \"Value\" \"VOUT_GND\" (at 80.00 263.00 0) (effects (font (size 1.27 1.27))))\n    (property \"Footprint\" \"CONN_HDR_1x4\" (at 80.00 260.00 0) (effects (font (size 1.27 1.27)) (hide yes)))\n  )\n  (wire (pts (xy 80.00 80.00) (xy 200.00 80.00)) (stroke (width 0) (type default)) (uuid \"ec3f3775-4cc0-4b9e-89a9-7614dac0ddc9\"))\n  (wire (pts (xy 80.00 80.00) (xy 320.00 80.00)) (stroke (width 0) (type default)) (uuid \"bbf4253f-9e5c-423e-8d2a-68152ec5d90b\"))\n  (wire (pts (xy 80.00 80.00) (xy 440.00 170.00)) (stroke (width 0) (type default)) (uuid \"cc888aec-a0b1-464f-a2ce-65868cb4300e\"))\n  (wire (pts (xy 200.00 80.00) (xy 320.00 80.00)) (stroke (width 0) (type default)) (uuid \"29f82fb8-4104-462b-8038-0f0a0ffa1642\"))\n  (wire (pts (xy 200.00 80.00) (xy 440.00 80.00)) (stroke (width 0) (type default)) (uuid \"c37f34dd-38f0-45ea-b2b0-7576d7aebcc4\"))\n  (wire (pts (xy 200.00 80.00) (xy 80.00 170.00)) (stroke (width 0) (type default)) (uuid \"9056cfa9-12a6-48fc-90d3-9922e412fc47\"))\n  (wire (pts (xy 200.00 80.00) (xy 320.00 170.00)) (stroke (width 0) (type default)) (uuid \"c2ce1df8-2c48-44f2-8eae-a95149bba5fa\"))\n  (wire (pts (xy 200.00 80.00) (xy 440.00 170.00)) (stroke (width 0) (type default)) (uuid \"d60a09fc-4372-4d11-a70f-792dbf2ff85d\"))\n  (wire (pts (xy 200.00 80.00) (xy 80.00 260.00)) (stroke (width 0) (type default)) (uuid \"3e2ac077-d7b1-4885-a9ea-9a13bcc2c03d\"))\n  (wire (pts (xy 80.00 80.00) (xy 80.00 80.00)) (stroke (width 0) (type default)) (uuid \"fefc6e35-46b4-445c-8b7d-812713862ed9\"))\n  (wire (pts (xy 80.00 80.00) (xy 440.00 80.00)) (stroke (width 0) (type default)) (uuid \"a422c518-5b3e-4fd3-8373-88042bd331eb\"))\n  (wire (pts (xy 80.00 80.00) (xy 80.00 170.00)) (stroke (width 0) (type default)) (uuid \"bdd62572-3471-4e99-90e8-7a6325752aa7\"))\n  (wire (pts (xy 80.00 80.00) (xy 200.00 170.00)) (stroke (width 0) (type default)) (uuid \"d1a33cd5-d7e6-463f-9ec9-130064d39c0c\"))\n  (wire (pts (xy 80.00 80.00) (xy 80.00 260.00)) (stroke (width 0) (type default)) (uuid \"7525ad09-a9e5-4cf2-98cf-8c785ee4b5c3\"))\n  (wire (pts (xy 80.00 80.00) (xy 200.00 170.00)) (stroke (width 0) (type default)) (uuid \"a11f10e2-94d2-4c23-b284-f26dfdc69647\"))\n  (wire (pts (xy 80.00 80.00) (xy 320.00 170.00)) (stroke (width 0) (type default)) (uuid \"68257877-ffeb-4032-9204-30f372951562\"))\n)"
   },
   "optimization": {
     "layout": {
-      "width": 45.0,
-      "height": 35.0,
+      "width": 40.0,
+      "height": 30.0,
       "components": [
-        {
-          "id": "CBOOT",
-          "refDes": "CBOOT",
-          "type": "C",
-          "x": 21.74,
-          "y": 16.89,
-          "rotation": 180.0,
-          "side": "top",
-          "footprint": "C0402"
-        },
         {
           "id": "CIN1",
           "refDes": "CIN1",
           "type": "C",
-          "x": 24.0,
-          "y": 19.82,
-          "rotation": 90.0,
+          "x": 20.8,
+          "y": 22.03,
+          "rotation": 180.0,
           "side": "top",
-          "footprint": "C1206"
+          "footprint": "C0805"
         },
         {
           "id": "CIN2",
           "refDes": "CIN2",
           "type": "C",
-          "x": 19.7,
-          "y": 21.0,
-          "rotation": 90.0,
+          "x": 18.8,
+          "y": 9.37,
+          "rotation": 180.0,
           "side": "top",
           "footprint": "C0603"
         },
@@ -400,39 +307,29 @@
           "id": "COUT1",
           "refDes": "COUT1",
           "type": "C",
-          "x": 32.96,
-          "y": 19.45,
-          "rotation": 90.0,
+          "x": 18.39,
+          "y": 12.88,
+          "rotation": 180.0,
           "side": "top",
-          "footprint": "C1206"
+          "footprint": "C0805"
         },
         {
           "id": "COUT2",
           "refDes": "COUT2",
           "type": "C",
-          "x": 34.91,
-          "y": 19.55,
-          "rotation": 90.0,
+          "x": 19.13,
+          "y": 7.79,
+          "rotation": 180.0,
           "side": "top",
           "footprint": "C0603"
-        },
-        {
-          "id": "D1",
-          "refDes": "D1",
-          "type": "D",
-          "x": 17.24,
-          "y": 18.79,
-          "rotation": 90.0,
-          "side": "top",
-          "footprint": "D_SMA"
         },
         {
           "id": "J_IN",
           "refDes": "J_IN",
           "type": "J",
-          "x": 26.86,
-          "y": 18.58,
-          "rotation": 270.0,
+          "x": 17.64,
+          "y": 19.39,
+          "rotation": 90.0,
           "side": "top",
           "footprint": "CONN_HDR_1x4"
         },
@@ -440,38 +337,28 @@
           "id": "J_OUT",
           "refDes": "J_OUT",
           "type": "J",
-          "x": 30.16,
-          "y": 18.49,
-          "rotation": 270.0,
+          "x": 19.02,
+          "y": 5.1,
+          "rotation": 180.0,
           "side": "top",
           "footprint": "CONN_HDR_1x4"
         },
         {
-          "id": "L1",
-          "refDes": "L1",
-          "type": "L",
-          "x": 12.04,
-          "y": 18.81,
-          "rotation": 0.0,
-          "side": "top",
-          "footprint": "L_SMD_6x6"
-        },
-        {
-          "id": "RFB1",
-          "refDes": "RFB1",
+          "id": "R1",
+          "refDes": "R1",
           "type": "R",
-          "x": 21.65,
-          "y": 20.84,
+          "x": 21.71,
+          "y": 11.3,
           "rotation": 180.0,
           "side": "top",
           "footprint": "R0603"
         },
         {
-          "id": "RFB2",
-          "refDes": "RFB2",
+          "id": "R2",
+          "refDes": "R2",
           "type": "R",
-          "x": 23.82,
-          "y": 16.46,
+          "x": 18.48,
+          "y": 11.07,
           "rotation": 180.0,
           "side": "top",
           "footprint": "R0603"
@@ -480,54 +367,54 @@
           "id": "U1",
           "refDes": "U1",
           "type": "U",
-          "x": 20.83,
-          "y": 18.68,
-          "rotation": 0.0,
+          "x": 22.05,
+          "y": 15.86,
+          "rotation": 270.0,
           "side": "top",
-          "footprint": "SOT-23-6"
+          "footprint": "SOT-223"
         }
       ],
       "ratsnest": [],
-      "rawKicadPcb": "(kicad_pcb (version 20211014) (generator \"nl2pcb_pipeline\")\n  (general\n    (thickness 1.6)\n  )\n  (paper \"A4\")\n  (layers\n    (0 \"F.Cu\" signal)\n    (31 \"B.Cu\" signal)\n    (36 \"B.SilkS\" user \"B.Silkscreen\")\n    (37 \"F.SilkS\" user \"F.Silkscreen\")\n    (44 \"Edge.Cuts\" user)\n  )\n  (setup\n    (pad_to_mask_clearance 0.05)\n    (pcbplotparams\n      (layerselection 0x00010fc_ffffffff)\n      (plotframeref false)\n      (viasonmask false)\n      (mode 1)\n      (usegerberextensions false)\n      (usegerberattributes true)\n      (usegerberadvancedattributes true)\n      (creategerberjobfile true)\n    )\n  )\n  (net 0 \"\")\n  (net 1 \"VIN\")\n  (net 2 \"GND\")\n  (net 3 \"SW\")\n  (net 4 \"BOOT\")\n  (net 5 \"VOUT\")\n  (net 6 \"FB\")\n  (gr_line (start 0.000 0.000) (end 45.000 0.000) (stroke (width 0.15) (type solid)) (layer \"Edge.Cuts\"))\n  (gr_line (start 45.000 0.000) (end 45.000 35.000) (stroke (width 0.15) (type solid)) (layer \"Edge.Cuts\"))\n  (gr_line (start 45.000 35.000) (end 0.000 35.000) (stroke (width 0.15) (type solid)) (layer \"Edge.Cuts\"))\n  (gr_line (start 0.000 35.000) (end 0.000 0.000) (stroke (width 0.15) (type solid)) (layer \"Edge.Cuts\"))\n  (footprint \"Package_SO:SOIC-8_3.9x4.9mm_P1.27mm\" (layer \"F.Cu\")\n    (at 20.830 18.680 0.0)\n    (descr \"Buck Switcher IC\")\n    (property \"Reference\" \"U1\" (at 0 -1.80 0) (layer \"F.SilkS\") (effects (font (size 0.8 0.8) (thickness 0.12))))\n    (property \"Value\" \"BUCK_500k\" (at 0 1.80 0) (layer \"F.SilkS\") (effects (font (size 0.8 0.8) (thickness 0.12))))\n    (fp_rect (start -1.500 -0.800) (end 1.500 0.800) (stroke (width 0.12) (type solid)) (fill none) (layer \"F.SilkS\"))\n    (pad \"1\" smd rect (at -0.950 -1.200 0.0) (size 0.800 0.800) (layers \"F.Cu\" \"F.Paste\" \"F.Mask\") (net 4 \"BOOT\"))\n    (pad \"2\" smd rect (at 0.000 -1.200 0.0) (size 0.800 0.800) (layers \"F.Cu\" \"F.Paste\" \"F.Mask\") (net 2 \"GND\"))\n    (pad \"3\" smd rect (at 0.950 -1.200 0.0) (size 0.800 0.800) (layers \"F.Cu\" \"F.Paste\" \"F.Mask\") (net 6 \"FB\"))\n    (pad \"4\" smd rect (at 0.950 1.200 0.0) (size 0.800 0.800) (layers \"F.Cu\" \"F.Paste\" \"F.Mask\") (net 1 \"VIN\"))\n    (pad \"5\" smd rect (at 0.000 1.200 0.0) (size 0.800 0.800) (layers \"F.Cu\" \"F.Paste\" \"F.Mask\") (net 1 \"VIN\"))\n    (pad \"6\" smd rect (at -0.950 1.200 0.0) (size 0.800 0.800) (layers \"F.Cu\" \"F.Paste\" \"F.Mask\") (net 3 \"SW\"))\n  )\n  (footprint \"Capacitor_SMD:C_0805_2012Metric\" (layer \"F.Cu\")\n    (at 24.000 19.820 90.0)\n    (descr \"Bulk Input Decoupling\")\n    (property \"Reference\" \"CIN1\" (at 0 -1.80 0) (layer \"F.SilkS\") (effects (font (size 0.8 0.8) (thickness 0.12))))\n    (property \"Value\" \"10uF\" (at 0 1.80 0) (layer \"F.SilkS\") (effects (font (size 0.8 0.8) (thickness 0.12))))\n    (fp_rect (start -1.600 -0.800) (end 1.600 0.800) (stroke (width 0.12) (type solid)) (fill none) (layer \"F.SilkS\"))\n    (pad \"1\" smd rect (at -1.500 0.000 90.0) (size 1.000 1.700) (layers \"F.Cu\" \"F.Paste\" \"F.Mask\") (net 1 \"VIN\"))\n    (pad \"2\" smd rect (at 1.500 0.000 90.0) (size 1.000 1.700) (layers \"F.Cu\" \"F.Paste\" \"F.Mask\") (net 2 \"GND\"))\n  )\n  (footprint \"Capacitor_SMD:C_0805_2012Metric\" (layer \"F.Cu\")\n    (at 19.700 21.000 90.0)\n    (descr \"High-Freq Bypass Cap\")\n    (property \"Reference\" \"CIN2\" (at 0 -1.40 0) (layer \"F.SilkS\") (effects (font (size 0.8 0.8) (thickness 0.12))))\n    (property \"Value\" \"100nF\" (at 0 1.40 0) (layer \"F.SilkS\") (effects (font (size 0.8 0.8) (thickness 0.12))))\n    (fp_rect (start -0.800 -0.400) (end 0.800 0.400) (stroke (width 0.12) (type solid)) (fill none) (layer \"F.SilkS\"))\n    (pad \"1\" smd rect (at -0.800 0.000 90.0) (size 0.600 0.900) (layers \"F.Cu\" \"F.Paste\" \"F.Mask\") (net 1 \"VIN\"))\n    (pad \"2\" smd rect (at 0.800 0.000 90.0) (size 0.600 0.900) (layers \"F.Cu\" \"F.Paste\" \"F.Mask\") (net 2 \"GND\"))\n  )\n  (footprint \"Inductor_SMD:L_1008_2520Metric\" (layer \"F.Cu\")\n    (at 12.040 18.810 0.0)\n    (descr \"Power Inductor\")\n    (property \"Reference\" \"L1\" (at 0 -4.00 0) (layer \"F.SilkS\") (effects (font (size 0.8 0.8) (thickness 0.12))))\n    (property \"Value\" \"1.5uH\" (at 0 4.00 0) (layer \"F.SilkS\") (effects (font (size 0.8 0.8) (thickness 0.12))))\n    (fp_rect (start -3.000 -3.000) (end 3.000 3.000) (stroke (width 0.12) (type solid)) (fill none) (layer \"F.SilkS\"))\n    (pad \"1\" smd rect (at -2.300 0.000 0.0) (size 1.600 5.000) (layers \"F.Cu\" \"F.Paste\" \"F.Mask\") (net 3 \"SW\"))\n    (pad \"2\" smd rect (at 2.300 0.000 0.0) (size 1.600 5.000) (layers \"F.Cu\" \"F.Paste\" \"F.Mask\") (net 5 \"VOUT\"))\n  )\n  (footprint \"Capacitor_SMD:C_0805_2012Metric\" (layer \"F.Cu\")\n    (at 21.740 16.890 180.0)\n    (descr \"Bootstrap Floating Cap\")\n    (property \"Reference\" \"CBOOT\" (at 0 -1.25 0) (layer \"F.SilkS\") (effects (font (size 0.8 0.8) (thickness 0.12))))\n    (property \"Value\" \"100nF\" (at 0 1.25 0) (layer \"F.SilkS\") (effects (font (size 0.8 0.8) (thickness 0.12))))\n    (fp_rect (start -0.500 -0.250) (end 0.500 0.250) (stroke (width 0.12) (type solid)) (fill none) (layer \"F.SilkS\"))\n    (pad \"1\" smd rect (at -0.500 0.000 180.0) (size 0.500 0.600) (layers \"F.Cu\" \"F.Paste\" \"F.Mask\") (net 3 \"SW\"))\n    (pad \"2\" smd rect (at 0.500 0.000 180.0) (size 0.500 0.600) (layers \"F.Cu\" \"F.Paste\" \"F.Mask\") (net 4 \"BOOT\"))\n  )\n  (footprint \"Diode_SMD:D_SMA\" (layer \"F.Cu\")\n    (at 17.240 18.790 90.0)\n    (descr \"Schottky Catch Diode\")\n    (property \"Reference\" \"D1\" (at 0 -2.30 0) (layer \"F.SilkS\") (effects (font (size 0.8 0.8) (thickness 0.12))))\n    (property \"Value\" \"B340A\" (at 0 2.30 0) (layer \"F.SilkS\") (effects (font (size 0.8 0.8) (thickness 0.12))))\n    (fp_rect (start -2.250 -1.300) (end 2.250 1.300) (stroke (width 0.12) (type solid)) (fill none) (layer \"F.SilkS\"))\n    (pad \"1\" smd rect (at -2.000 0.000 90.0) (size 1.500 1.800) (layers \"F.Cu\" \"F.Paste\" \"F.Mask\") (net 2 \"GND\"))\n    (pad \"2\" smd rect (at 2.000 0.000 90.0) (size 1.500 1.800) (layers \"F.Cu\" \"F.Paste\" \"F.Mask\") (net 3 \"SW\"))\n  )\n  (footprint \"Capacitor_SMD:C_0805_2012Metric\" (layer \"F.Cu\")\n    (at 32.960 19.450 90.0)\n    (descr \"Output Filter Cap\")\n    (property \"Reference\" \"COUT1\" (at 0 -1.80 0) (layer \"F.SilkS\") (effects (font (size 0.8 0.8) (thickness 0.12))))\n    (property \"Value\" \"10.0uF\" (at 0 1.80 0) (layer \"F.SilkS\") (effects (font (size 0.8 0.8) (thickness 0.12))))\n    (fp_rect (start -1.600 -0.800) (end 1.600 0.800) (stroke (width 0.12) (type solid)) (fill none) (layer \"F.SilkS\"))\n    (pad \"1\" smd rect (at -1.500 0.000 90.0) (size 1.000 1.700) (layers \"F.Cu\" \"F.Paste\" \"F.Mask\") (net 5 \"VOUT\"))\n    (pad \"2\" smd rect (at 1.500 0.000 90.0) (size 1.000 1.700) (layers \"F.Cu\" \"F.Paste\" \"F.Mask\") (net 2 \"GND\"))\n  )\n  (footprint \"Capacitor_SMD:C_0805_2012Metric\" (layer \"F.Cu\")\n    (at 34.910 19.550 90.0)\n    (descr \"Output HF Filter\")\n    (property \"Reference\" \"COUT2\" (at 0 -1.40 0) (layer \"F.SilkS\") (effects (font (size 0.8 0.8) (thickness 0.12))))\n    (property \"Value\" \"100nF\" (at 0 1.40 0) (layer \"F.SilkS\") (effects (font (size 0.8 0.8) (thickness 0.12))))\n    (fp_rect (start -0.800 -0.400) (end 0.800 0.400) (stroke (width 0.12) (type solid)) (fill none) (layer \"F.SilkS\"))\n    (pad \"1\" smd rect (at -0.800 0.000 90.0) (size 0.600 0.900) (layers \"F.Cu\" \"F.Paste\" \"F.Mask\") (net 5 \"VOUT\"))\n    (pad \"2\" smd rect (at 0.800 0.000 90.0) (size 0.600 0.900) (layers \"F.Cu\" \"F.Paste\" \"F.Mask\") (net 2 \"GND\"))\n  )\n  (footprint \"Resistor_SMD:R_0805_2012Metric\" (layer \"F.Cu\")\n    (at 21.650 20.840 180.0)\n    (descr \"Upper FB Resistor\")\n    (property \"Reference\" \"RFB1\" (at 0 -1.40 0) (layer \"F.SilkS\") (effects (font (size 0.8 0.8) (thickness 0.12))))\n    (property \"Value\" \"25.88k\" (at 0 1.40 0) (layer \"F.SilkS\") (effects (font (size 0.8 0.8) (thickness 0.12))))\n    (fp_rect (start -0.800 -0.400) (end 0.800 0.400) (stroke (width 0.12) (type solid)) (fill none) (layer \"F.SilkS\"))\n    (pad \"1\" smd rect (at -0.800 0.000 180.0) (size 0.600 0.900) (layers \"F.Cu\" \"F.Paste\" \"F.Mask\") (net 5 \"VOUT\"))\n    (pad \"2\" smd rect (at 0.800 0.000 180.0) (size 0.600 0.900) (layers \"F.Cu\" \"F.Paste\" \"F.Mask\") (net 6 \"FB\"))\n  )\n  (footprint \"Resistor_SMD:R_0805_2012Metric\" (layer \"F.Cu\")\n    (at 23.820 16.460 180.0)\n    (descr \"Lower FB Resistor\")\n    (property \"Reference\" \"RFB2\" (at 0 -1.40 0) (layer \"F.SilkS\") (effects (font (size 0.8 0.8) (thickness 0.12))))\n    (property \"Value\" \"10.0k\" (at 0 1.40 0) (layer \"F.SilkS\") (effects (font (size 0.8 0.8) (thickness 0.12))))\n    (fp_rect (start -0.800 -0.400) (end 0.800 0.400) (stroke (width 0.12) (type solid)) (fill none) (layer \"F.SilkS\"))\n    (pad \"1\" smd rect (at -0.800 0.000 180.0) (size 0.600 0.900) (layers \"F.Cu\" \"F.Paste\" \"F.Mask\") (net 6 \"FB\"))\n    (pad \"2\" smd rect (at 0.800 0.000 180.0) (size 0.600 0.900) (layers \"F.Cu\" \"F.Paste\" \"F.Mask\") (net 2 \"GND\"))\n  )\n  (footprint \"Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical\" (layer \"F.Cu\")\n    (at 26.860 18.580 270.0)\n    (descr \"Power Input Connector\")\n    (property \"Reference\" \"J_IN\" (at 0 -2.27 0) (layer \"F.SilkS\") (effects (font (size 0.8 0.8) (thickness 0.12))))\n    (property \"Value\" \"VIN_GND\" (at 0 2.27 0) (layer \"F.SilkS\") (effects (font (size 0.8 0.8) (thickness 0.12))))\n    (fp_rect (start -5.080 -1.270) (end 5.080 1.270) (stroke (width 0.12) (type solid)) (fill none) (layer \"F.SilkS\"))\n    (pad \"1\" smd rect (at -3.810 0.000 270.0) (size 1.600 1.600) (layers \"F.Cu\" \"F.Paste\" \"F.Mask\") (net 1 \"VIN\"))\n    (pad \"2\" smd rect (at -1.270 0.000 270.0) (size 1.600 1.600) (layers \"F.Cu\" \"F.Paste\" \"F.Mask\") (net 2 \"GND\"))\n  )\n  (footprint \"Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical\" (layer \"F.Cu\")\n    (at 30.160 18.490 270.0)\n    (descr \"Power Output Connector\")\n    (property \"Reference\" \"J_OUT\" (at 0 -2.27 0) (layer \"F.SilkS\") (effects (font (size 0.8 0.8) (thickness 0.12))))\n    (property \"Value\" \"VOUT_GND\" (at 0 2.27 0) (layer \"F.SilkS\") (effects (font (size 0.8 0.8) (thickness 0.12))))\n    (fp_rect (start -5.080 -1.270) (end 5.080 1.270) (stroke (width 0.12) (type solid)) (fill none) (layer \"F.SilkS\"))\n    (pad \"1\" smd rect (at -3.810 0.000 270.0) (size 1.600 1.600) (layers \"F.Cu\" \"F.Paste\" \"F.Mask\") (net 5 \"VOUT\"))\n    (pad \"2\" smd rect (at -1.270 0.000 270.0) (size 1.600 1.600) (layers \"F.Cu\" \"F.Paste\" \"F.Mask\") (net 2 \"GND\"))\n  )\n  (segment (start 21.780 19.880) (end 20.830 19.880) (width 0.50) (layer \"F.Cu\") (net 1))\n  (segment (start 20.830 19.880) (end 24.000 18.320) (width 0.50) (layer \"F.Cu\") (net 1))\n  (segment (start 24.000 18.320) (end 19.700 20.200) (width 0.50) (layer \"F.Cu\") (net 1))\n  (segment (start 19.700 20.200) (end 26.860 22.390) (width 0.50) (layer \"F.Cu\") (net 1))\n  (segment (start 19.880 19.880) (end 9.740 18.810) (width 0.50) (layer \"F.Cu\") (net 3))\n  (segment (start 9.740 18.810) (end 22.240 16.890) (width 0.50) (layer \"F.Cu\") (net 3))\n  (segment (start 22.240 16.890) (end 17.240 20.790) (width 0.50) (layer \"F.Cu\") (net 3))\n  (segment (start 19.880 17.480) (end 21.240 16.890) (width 0.50) (layer \"F.Cu\") (net 4))\n  (segment (start 14.340 18.810) (end 32.960 17.950) (width 0.50) (layer \"F.Cu\") (net 5))\n  (segment (start 32.960 17.950) (end 34.910 18.750) (width 0.50) (layer \"F.Cu\") (net 5))\n  (segment (start 34.910 18.750) (end 22.450 20.840) (width 0.50) (layer \"F.Cu\") (net 5))\n  (segment (start 22.450 20.840) (end 30.160 22.300) (width 0.50) (layer \"F.Cu\") (net 5))\n  (segment (start 21.780 17.480) (end 20.850 20.840) (width 0.25) (layer \"F.Cu\") (net 6))\n  (segment (start 20.850 20.840) (end 24.620 16.460) (width 0.25) (layer \"F.Cu\") (net 6))\n)\n"
+      "rawKicadPcb": "(kicad_pcb (version 20211014) (generator \"nl2pcb_pipeline\")\n  (general\n    (thickness 1.6)\n  )\n  (paper \"A4\")\n  (layers\n    (0 \"F.Cu\" signal)\n    (31 \"B.Cu\" signal)\n    (36 \"B.SilkS\" user \"B.Silkscreen\")\n    (37 \"F.SilkS\" user \"F.Silkscreen\")\n    (44 \"Edge.Cuts\" user)\n  )\n  (setup\n    (pad_to_mask_clearance 0.05)\n    (pcbplotparams\n      (layerselection 0x00010fc_ffffffff)\n      (plotframeref false)\n      (viasonmask false)\n      (mode 1)\n      (usegerberextensions false)\n      (usegerberattributes true)\n      (usegerberadvancedattributes true)\n      (creategerberjobfile true)\n    )\n  )\n  (net 0 \"\")\n  (net 1 \"VIN\")\n  (net 2 \"GND\")\n  (net 3 \"VOUT\")\n  (net 4 \"ADJ\")\n  (gr_line (start 0.000 0.000) (end 40.000 0.000) (stroke (width 0.15) (type solid)) (layer \"Edge.Cuts\"))\n  (gr_line (start 40.000 0.000) (end 40.000 30.000) (stroke (width 0.15) (type solid)) (layer \"Edge.Cuts\"))\n  (gr_line (start 40.000 30.000) (end 0.000 30.000) (stroke (width 0.15) (type solid)) (layer \"Edge.Cuts\"))\n  (gr_line (start 0.000 30.000) (end 0.000 0.000) (stroke (width 0.15) (type solid)) (layer \"Edge.Cuts\"))\n  (footprint \"Package_SO:SOIC-8_3.9x4.9mm_P1.27mm\" (layer \"F.Cu\")\n    (at 22.050 15.860 270.0)\n    (descr \"Low-Dropout Linear Regulator\")\n    (property \"Reference\" \"U1\" (at 0 -2.75 0) (layer \"F.SilkS\") (effects (font (size 0.8 0.8) (thickness 0.12))))\n    (property \"Value\" \"LDO_3.3V\" (at 0 2.75 0) (layer \"F.SilkS\") (effects (font (size 0.8 0.8) (thickness 0.12))))\n    (fp_rect (start -3.250 -1.750) (end 3.250 1.750) (stroke (width 0.12) (type solid)) (fill none) (layer \"F.SilkS\"))\n    (pad \"1\" smd rect (at -2.300 -3.100 270.0) (size 0.800 0.800) (layers \"F.Cu\" \"F.Paste\" \"F.Mask\") (net 4 \"ADJ\"))\n    (pad \"2\" smd rect (at 0.000 -3.100 270.0) (size 0.800 0.800) (layers \"F.Cu\" \"F.Paste\" \"F.Mask\") (net 3 \"VOUT\"))\n    (pad \"3\" smd rect (at 2.300 -3.100 270.0) (size 0.800 0.800) (layers \"F.Cu\" \"F.Paste\" \"F.Mask\") (net 1 \"VIN\"))\n    (pad \"4\" smd rect (at 0.000 3.100 270.0) (size 3.200 1.800) (layers \"F.Cu\" \"F.Paste\" \"F.Mask\") (net 3 \"VOUT\"))\n  )\n  (footprint \"Capacitor_SMD:C_0805_2012Metric\" (layer \"F.Cu\")\n    (at 20.800 22.030 180.0)\n    (descr \"Input Bulk Cap\")\n    (property \"Reference\" \"CIN1\" (at 0 -1.62 0) (layer \"F.SilkS\") (effects (font (size 0.8 0.8) (thickness 0.12))))\n    (property \"Value\" \"10uF\" (at 0 1.62 0) (layer \"F.SilkS\") (effects (font (size 0.8 0.8) (thickness 0.12))))\n    (fp_rect (start -1.000 -0.625) (end 1.000 0.625) (stroke (width 0.12) (type solid)) (fill none) (layer \"F.SilkS\"))\n    (pad \"1\" smd rect (at -1.000 0.000 180.0) (size 0.800 1.300) (layers \"F.Cu\" \"F.Paste\" \"F.Mask\") (net 1 \"VIN\"))\n    (pad \"2\" smd rect (at 1.000 0.000 180.0) (size 0.800 1.300) (layers \"F.Cu\" \"F.Paste\" \"F.Mask\") (net 2 \"GND\"))\n  )\n  (footprint \"Capacitor_SMD:C_0805_2012Metric\" (layer \"F.Cu\")\n    (at 18.800 9.370 180.0)\n    (descr \"Input HF Bypass\")\n    (property \"Reference\" \"CIN2\" (at 0 -1.40 0) (layer \"F.SilkS\") (effects (font (size 0.8 0.8) (thickness 0.12))))\n    (property \"Value\" \"100nF\" (at 0 1.40 0) (layer \"F.SilkS\") (effects (font (size 0.8 0.8) (thickness 0.12))))\n    (fp_rect (start -0.800 -0.400) (end 0.800 0.400) (stroke (width 0.12) (type solid)) (fill none) (layer \"F.SilkS\"))\n    (pad \"1\" smd rect (at -0.800 0.000 180.0) (size 0.600 0.900) (layers \"F.Cu\" \"F.Paste\" \"F.Mask\") (net 1 \"VIN\"))\n    (pad \"2\" smd rect (at 0.800 0.000 180.0) (size 0.600 0.900) (layers \"F.Cu\" \"F.Paste\" \"F.Mask\") (net 2 \"GND\"))\n  )\n  (footprint \"Capacitor_SMD:C_0805_2012Metric\" (layer \"F.Cu\")\n    (at 18.390 12.880 180.0)\n    (descr \"Output Stability Cap\")\n    (property \"Reference\" \"COUT1\" (at 0 -1.62 0) (layer \"F.SilkS\") (effects (font (size 0.8 0.8) (thickness 0.12))))\n    (property \"Value\" \"10uF\" (at 0 1.62 0) (layer \"F.SilkS\") (effects (font (size 0.8 0.8) (thickness 0.12))))\n    (fp_rect (start -1.000 -0.625) (end 1.000 0.625) (stroke (width 0.12) (type solid)) (fill none) (layer \"F.SilkS\"))\n    (pad \"1\" smd rect (at -1.000 0.000 180.0) (size 0.800 1.300) (layers \"F.Cu\" \"F.Paste\" \"F.Mask\") (net 3 \"VOUT\"))\n    (pad \"2\" smd rect (at 1.000 0.000 180.0) (size 0.800 1.300) (layers \"F.Cu\" \"F.Paste\" \"F.Mask\") (net 2 \"GND\"))\n  )\n  (footprint \"Capacitor_SMD:C_0805_2012Metric\" (layer \"F.Cu\")\n    (at 19.130 7.790 180.0)\n    (descr \"Output HF Filter\")\n    (property \"Reference\" \"COUT2\" (at 0 -1.40 0) (layer \"F.SilkS\") (effects (font (size 0.8 0.8) (thickness 0.12))))\n    (property \"Value\" \"100nF\" (at 0 1.40 0) (layer \"F.SilkS\") (effects (font (size 0.8 0.8) (thickness 0.12))))\n    (fp_rect (start -0.800 -0.400) (end 0.800 0.400) (stroke (width 0.12) (type solid)) (fill none) (layer \"F.SilkS\"))\n    (pad \"1\" smd rect (at -0.800 0.000 180.0) (size 0.600 0.900) (layers \"F.Cu\" \"F.Paste\" \"F.Mask\") (net 3 \"VOUT\"))\n    (pad \"2\" smd rect (at 0.800 0.000 180.0) (size 0.600 0.900) (layers \"F.Cu\" \"F.Paste\" \"F.Mask\") (net 2 \"GND\"))\n  )\n  (footprint \"Resistor_SMD:R_0805_2012Metric\" (layer \"F.Cu\")\n    (at 21.710 11.300 180.0)\n    (descr \"Upper Adjust Resistor\")\n    (property \"Reference\" \"R1\" (at 0 -1.40 0) (layer \"F.SilkS\") (effects (font (size 0.8 0.8) (thickness 0.12))))\n    (property \"Value\" \"1.0k\" (at 0 1.40 0) (layer \"F.SilkS\") (effects (font (size 0.8 0.8) (thickness 0.12))))\n    (fp_rect (start -0.800 -0.400) (end 0.800 0.400) (stroke (width 0.12) (type solid)) (fill none) (layer \"F.SilkS\"))\n    (pad \"1\" smd rect (at -0.800 0.000 180.0) (size 0.600 0.900) (layers \"F.Cu\" \"F.Paste\" \"F.Mask\") (net 3 \"VOUT\"))\n    (pad \"2\" smd rect (at 0.800 0.000 180.0) (size 0.600 0.900) (layers \"F.Cu\" \"F.Paste\" \"F.Mask\") (net 4 \"ADJ\"))\n  )\n  (footprint \"Resistor_SMD:R_0805_2012Metric\" (layer \"F.Cu\")\n    (at 18.480 11.070 180.0)\n    (descr \"Lower Adjust Resistor\")\n    (property \"Reference\" \"R2\" (at 0 -1.40 0) (layer \"F.SilkS\") (effects (font (size 0.8 0.8) (thickness 0.12))))\n    (property \"Value\" \"1.3k\" (at 0 1.40 0) (layer \"F.SilkS\") (effects (font (size 0.8 0.8) (thickness 0.12))))\n    (fp_rect (start -0.800 -0.400) (end 0.800 0.400) (stroke (width 0.12) (type solid)) (fill none) (layer \"F.SilkS\"))\n    (pad \"1\" smd rect (at -0.800 0.000 180.0) (size 0.600 0.900) (layers \"F.Cu\" \"F.Paste\" \"F.Mask\") (net 4 \"ADJ\"))\n    (pad \"2\" smd rect (at 0.800 0.000 180.0) (size 0.600 0.900) (layers \"F.Cu\" \"F.Paste\" \"F.Mask\") (net 2 \"GND\"))\n  )\n  (footprint \"Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical\" (layer \"F.Cu\")\n    (at 17.640 19.390 90.0)\n    (descr \"Power Input\")\n    (property \"Reference\" \"J_IN\" (at 0 -2.27 0) (layer \"F.SilkS\") (effects (font (size 0.8 0.8) (thickness 0.12))))\n    (property \"Value\" \"VIN_GND\" (at 0 2.27 0) (layer \"F.SilkS\") (effects (font (size 0.8 0.8) (thickness 0.12))))\n    (fp_rect (start -5.080 -1.270) (end 5.080 1.270) (stroke (width 0.12) (type solid)) (fill none) (layer \"F.SilkS\"))\n    (pad \"1\" smd rect (at -3.810 0.000 90.0) (size 1.600 1.600) (layers \"F.Cu\" \"F.Paste\" \"F.Mask\") (net 1 \"VIN\"))\n    (pad \"2\" smd rect (at -1.270 0.000 90.0) (size 1.600 1.600) (layers \"F.Cu\" \"F.Paste\" \"F.Mask\") (net 2 \"GND\"))\n  )\n  (footprint \"Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical\" (layer \"F.Cu\")\n    (at 19.020 5.100 180.0)\n    (descr \"Power Output\")\n    (property \"Reference\" \"J_OUT\" (at 0 -2.27 0) (layer \"F.SilkS\") (effects (font (size 0.8 0.8) (thickness 0.12))))\n    (property \"Value\" \"VOUT_GND\" (at 0 2.27 0) (layer \"F.SilkS\") (effects (font (size 0.8 0.8) (thickness 0.12))))\n    (fp_rect (start -5.080 -1.270) (end 5.080 1.270) (stroke (width 0.12) (type solid)) (fill none) (layer \"F.SilkS\"))\n    (pad \"1\" smd rect (at -3.810 0.000 180.0) (size 1.600 1.600) (layers \"F.Cu\" \"F.Paste\" \"F.Mask\") (net 3 \"VOUT\"))\n    (pad \"2\" smd rect (at -1.270 0.000 180.0) (size 1.600 1.600) (layers \"F.Cu\" \"F.Paste\" \"F.Mask\") (net 2 \"GND\"))\n  )\n  (segment (start 18.950 13.560) (end 21.800 22.030) (width 0.50) (layer \"F.Cu\") (net 1))\n  (segment (start 21.800 22.030) (end 19.600 9.370) (width 0.50) (layer \"F.Cu\") (net 1))\n  (segment (start 19.600 9.370) (end 17.640 15.580) (width 0.50) (layer \"F.Cu\") (net 1))\n  (segment (start 18.950 15.860) (end 25.150 15.860) (width 0.50) (layer \"F.Cu\") (net 3))\n  (segment (start 25.150 15.860) (end 19.390 12.880) (width 0.50) (layer \"F.Cu\") (net 3))\n  (segment (start 19.390 12.880) (end 19.930 7.790) (width 0.50) (layer \"F.Cu\") (net 3))\n  (segment (start 19.930 7.790) (end 22.510 11.300) (width 0.50) (layer \"F.Cu\") (net 3))\n  (segment (start 22.510 11.300) (end 22.830 5.100) (width 0.50) (layer \"F.Cu\") (net 3))\n  (segment (start 18.950 18.160) (end 20.910 11.300) (width 0.25) (layer \"F.Cu\") (net 4))\n  (segment (start 20.910 11.300) (end 19.280 11.070) (width 0.25) (layer \"F.Cu\") (net 4))\n)\n"
     },
     "paretoFront": [
       {
         "id": "final_opt0",
-        "emiScore": 48.01,
-        "boardArea": 174.78,
-        "traceLength": 94.53,
-        "fitness": 57.62,
+        "emiScore": 37.68,
+        "boardArea": 247.28,
+        "traceLength": 75.4,
+        "fitness": 65.43,
         "layout": {
-          "width": 45.0,
-          "height": 35.0,
+          "width": 40.0,
+          "height": 30.0,
           "components": [
             {
-              "id": "CBOOT",
-              "refDes": "CBOOT",
-              "type": "C",
-              "x": 19.83,
-              "y": 16.21,
-              "rotation": 180.0,
+              "id": "U1",
+              "refDes": "U1",
+              "type": "U",
+              "x": 20.34,
+              "y": 14.76,
+              "rotation": 0.0,
               "side": "top",
-              "footprint": "C0402"
+              "footprint": "SOT-223"
             },
             {
               "id": "CIN1",
               "refDes": "CIN1",
               "type": "C",
-              "x": 23.66,
-              "y": 19.82,
-              "rotation": 90.0,
+              "x": 29.15,
+              "y": 17.35,
+              "rotation": 0.0,
               "side": "top",
-              "footprint": "C1206"
+              "footprint": "C0805"
             },
             {
               "id": "CIN2",
               "refDes": "CIN2",
               "type": "C",
-              "x": 19.11,
-              "y": 20.96,
-              "rotation": 270.0,
+              "x": 14.48,
+              "y": 17.44,
+              "rotation": 0.0,
               "side": "top",
               "footprint": "C0603"
             },
@@ -535,39 +422,49 @@
               "id": "COUT1",
               "refDes": "COUT1",
               "type": "C",
-              "x": 33.31,
-              "y": 19.45,
-              "rotation": 90.0,
+              "x": 27.21,
+              "y": 13.0,
+              "rotation": 0.0,
               "side": "top",
-              "footprint": "C1206"
+              "footprint": "C0805"
             },
             {
               "id": "COUT2",
               "refDes": "COUT2",
               "type": "C",
-              "x": 35.22,
-              "y": 19.68,
-              "rotation": 90.0,
+              "x": 25.31,
+              "y": 18.31,
+              "rotation": 0.0,
               "side": "top",
               "footprint": "C0603"
             },
             {
-              "id": "D1",
-              "refDes": "D1",
-              "type": "D",
-              "x": 16.51,
-              "y": 18.73,
+              "id": "R1",
+              "refDes": "R1",
+              "type": "R",
+              "x": 19.81,
+              "y": 9.81,
               "rotation": 90.0,
               "side": "top",
-              "footprint": "D_SMA"
+              "footprint": "R0603"
+            },
+            {
+              "id": "R2",
+              "refDes": "R2",
+              "type": "R",
+              "x": 16.81,
+              "y": 9.81,
+              "rotation": 270.0,
+              "side": "top",
+              "footprint": "R0603"
             },
             {
               "id": "J_IN",
               "refDes": "J_IN",
               "type": "J",
-              "x": 26.45,
-              "y": 18.12,
-              "rotation": 270.0,
+              "x": 27.39,
+              "y": 10.2,
+              "rotation": 0.0,
               "side": "top",
               "footprint": "CONN_HDR_1x4"
             },
@@ -575,51 +472,11 @@
               "id": "J_OUT",
               "refDes": "J_OUT",
               "type": "J",
-              "x": 29.87,
-              "y": 18.56,
-              "rotation": 270.0,
+              "x": 18.47,
+              "y": 20.62,
+              "rotation": 0.0,
               "side": "top",
               "footprint": "CONN_HDR_1x4"
-            },
-            {
-              "id": "L1",
-              "refDes": "L1",
-              "type": "L",
-              "x": 10.92,
-              "y": 18.14,
-              "rotation": 180.0,
-              "side": "top",
-              "footprint": "L_SMD_6x6"
-            },
-            {
-              "id": "RFB1",
-              "refDes": "RFB1",
-              "type": "R",
-              "x": 21.16,
-              "y": 20.91,
-              "rotation": 180.0,
-              "side": "top",
-              "footprint": "R0603"
-            },
-            {
-              "id": "RFB2",
-              "refDes": "RFB2",
-              "type": "R",
-              "x": 23.08,
-              "y": 16.1,
-              "rotation": 180.0,
-              "side": "top",
-              "footprint": "R0603"
-            },
-            {
-              "id": "U1",
-              "refDes": "U1",
-              "type": "U",
-              "x": 20.61,
-              "y": 18.46,
-              "rotation": 180.0,
-              "side": "top",
-              "footprint": "SOT-23-6"
             }
           ],
           "ratsnest": [],
@@ -628,41 +485,31 @@
       },
       {
         "id": "final_opt1",
-        "emiScore": 48.01,
-        "boardArea": 214.1,
-        "traceLength": 93.88,
-        "fitness": 57.47,
+        "emiScore": 37.79,
+        "boardArea": 294.09,
+        "traceLength": 74.69,
+        "fitness": 65.18,
         "layout": {
-          "width": 45.0,
-          "height": 35.0,
+          "width": 40.0,
+          "height": 30.0,
           "components": [
-            {
-              "id": "CBOOT",
-              "refDes": "CBOOT",
-              "type": "C",
-              "x": 23.1,
-              "y": 14.08,
-              "rotation": 180.0,
-              "side": "top",
-              "footprint": "C0402"
-            },
             {
               "id": "CIN1",
               "refDes": "CIN1",
               "type": "C",
-              "x": 24.12,
-              "y": 19.82,
-              "rotation": 90.0,
+              "x": 20.24,
+              "y": 19.48,
+              "rotation": 180.0,
               "side": "top",
-              "footprint": "C1206"
+              "footprint": "C0805"
             },
             {
               "id": "CIN2",
               "refDes": "CIN2",
               "type": "C",
-              "x": 19.75,
-              "y": 21.0,
-              "rotation": 90.0,
+              "x": 18.43,
+              "y": 9.08,
+              "rotation": 180.0,
               "side": "top",
               "footprint": "C0603"
             },
@@ -670,39 +517,29 @@
               "id": "COUT1",
               "refDes": "COUT1",
               "type": "C",
-              "x": 33.15,
-              "y": 19.45,
-              "rotation": 90.0,
+              "x": 18.91,
+              "y": 12.51,
+              "rotation": 180.0,
               "side": "top",
-              "footprint": "C1206"
+              "footprint": "C0805"
             },
             {
               "id": "COUT2",
               "refDes": "COUT2",
               "type": "C",
-              "x": 35.07,
-              "y": 19.55,
-              "rotation": 270.0,
+              "x": 22.81,
+              "y": 13.32,
+              "rotation": 0.0,
               "side": "top",
               "footprint": "C0603"
-            },
-            {
-              "id": "D1",
-              "refDes": "D1",
-              "type": "D",
-              "x": 17.33,
-              "y": 18.74,
-              "rotation": 90.0,
-              "side": "top",
-              "footprint": "D_SMA"
             },
             {
               "id": "J_IN",
               "refDes": "J_IN",
               "type": "J",
-              "x": 26.92,
-              "y": 18.55,
-              "rotation": 270.0,
+              "x": 28.21,
+              "y": 10.84,
+              "rotation": 0.0,
               "side": "top",
               "footprint": "CONN_HDR_1x4"
             },
@@ -710,38 +547,28 @@
               "id": "J_OUT",
               "refDes": "J_OUT",
               "type": "J",
-              "x": 30.18,
-              "y": 18.66,
-              "rotation": 270.0,
+              "x": 18.35,
+              "y": 22.1,
+              "rotation": 0.0,
               "side": "top",
               "footprint": "CONN_HDR_1x4"
             },
             {
-              "id": "L1",
-              "refDes": "L1",
-              "type": "L",
-              "x": 12.04,
-              "y": 18.81,
-              "rotation": 0.0,
-              "side": "top",
-              "footprint": "L_SMD_6x6"
-            },
-            {
-              "id": "RFB1",
-              "refDes": "RFB1",
+              "id": "R1",
+              "refDes": "R1",
               "type": "R",
-              "x": 21.66,
-              "y": 20.84,
-              "rotation": 180.0,
+              "x": 20.36,
+              "y": 9.81,
+              "rotation": 90.0,
               "side": "top",
               "footprint": "R0603"
             },
             {
-              "id": "RFB2",
-              "refDes": "RFB2",
+              "id": "R2",
+              "refDes": "R2",
               "type": "R",
-              "x": 23.61,
-              "y": 16.46,
+              "x": 17.48,
+              "y": 10.64,
               "rotation": 180.0,
               "side": "top",
               "footprint": "R0603"
@@ -750,11 +577,11 @@
               "id": "U1",
               "refDes": "U1",
               "type": "U",
-              "x": 21.06,
-              "y": 18.68,
-              "rotation": 0.0,
+              "x": 22.29,
+              "y": 16.2,
+              "rotation": 180.0,
               "side": "top",
-              "footprint": "SOT-23-6"
+              "footprint": "SOT-223"
             }
           ],
           "ratsnest": [],
@@ -763,41 +590,41 @@
       },
       {
         "id": "final_opt2",
-        "emiScore": 48.01,
-        "boardArea": 169.2,
-        "traceLength": 85.72,
-        "fitness": 58.75,
+        "emiScore": 38.06,
+        "boardArea": 368.14,
+        "traceLength": 74.22,
+        "fitness": 64.7,
         "layout": {
-          "width": 45.0,
-          "height": 35.0,
+          "width": 40.0,
+          "height": 30.0,
           "components": [
             {
-              "id": "CBOOT",
-              "refDes": "CBOOT",
-              "type": "C",
-              "x": 21.74,
-              "y": 16.83,
-              "rotation": 180.0,
+              "id": "U1",
+              "refDes": "U1",
+              "type": "U",
+              "x": 20.34,
+              "y": 14.48,
+              "rotation": 0.0,
               "side": "top",
-              "footprint": "C0402"
+              "footprint": "SOT-223"
             },
             {
               "id": "CIN1",
               "refDes": "CIN1",
               "type": "C",
-              "x": 24.32,
-              "y": 19.82,
-              "rotation": 90.0,
+              "x": 29.15,
+              "y": 17.35,
+              "rotation": 0.0,
               "side": "top",
-              "footprint": "C1206"
+              "footprint": "C0805"
             },
             {
               "id": "CIN2",
               "refDes": "CIN2",
               "type": "C",
-              "x": 19.32,
-              "y": 21.2,
-              "rotation": 180.0,
+              "x": 16.74,
+              "y": 17.53,
+              "rotation": 0.0,
               "side": "top",
               "footprint": "C0603"
             },
@@ -805,39 +632,49 @@
               "id": "COUT1",
               "refDes": "COUT1",
               "type": "C",
-              "x": 33.34,
-              "y": 19.47,
-              "rotation": 90.0,
+              "x": 25.5,
+              "y": 12.47,
+              "rotation": 0.0,
               "side": "top",
-              "footprint": "C1206"
+              "footprint": "C0805"
             },
             {
               "id": "COUT2",
               "refDes": "COUT2",
               "type": "C",
-              "x": 35.29,
-              "y": 19.55,
-              "rotation": 90.0,
+              "x": 25.63,
+              "y": 18.8,
+              "rotation": 0.0,
               "side": "top",
               "footprint": "C0603"
             },
             {
-              "id": "D1",
-              "refDes": "D1",
-              "type": "D",
-              "x": 16.85,
-              "y": 18.59,
-              "rotation": 180.0,
+              "id": "R1",
+              "refDes": "R1",
+              "type": "R",
+              "x": 19.81,
+              "y": 9.44,
+              "rotation": 90.0,
               "side": "top",
-              "footprint": "D_SMA"
+              "footprint": "R0603"
+            },
+            {
+              "id": "R2",
+              "refDes": "R2",
+              "type": "R",
+              "x": 18.62,
+              "y": 11.54,
+              "rotation": 0.0,
+              "side": "top",
+              "footprint": "R0603"
             },
             {
               "id": "J_IN",
               "refDes": "J_IN",
               "type": "J",
-              "x": 27.29,
-              "y": 18.58,
-              "rotation": 270.0,
+              "x": 31.61,
+              "y": 7.36,
+              "rotation": 0.0,
               "side": "top",
               "footprint": "CONN_HDR_1x4"
             },
@@ -845,51 +682,11 @@
               "id": "J_OUT",
               "refDes": "J_OUT",
               "type": "J",
-              "x": 30.54,
-              "y": 18.49,
-              "rotation": 270.0,
+              "x": 18.47,
+              "y": 20.62,
+              "rotation": 0.0,
               "side": "top",
               "footprint": "CONN_HDR_1x4"
-            },
-            {
-              "id": "L1",
-              "refDes": "L1",
-              "type": "L",
-              "x": 10.89,
-              "y": 18.81,
-              "rotation": 0.0,
-              "side": "top",
-              "footprint": "L_SMD_6x6"
-            },
-            {
-              "id": "RFB1",
-              "refDes": "RFB1",
-              "type": "R",
-              "x": 21.82,
-              "y": 20.84,
-              "rotation": 180.0,
-              "side": "top",
-              "footprint": "R0603"
-            },
-            {
-              "id": "RFB2",
-              "refDes": "RFB2",
-              "type": "R",
-              "x": 23.82,
-              "y": 16.46,
-              "rotation": 180.0,
-              "side": "top",
-              "footprint": "R0603"
-            },
-            {
-              "id": "U1",
-              "refDes": "U1",
-              "type": "U",
-              "x": 21.3,
-              "y": 18.78,
-              "rotation": 0.0,
-              "side": "top",
-              "footprint": "SOT-23-6"
             }
           ],
           "ratsnest": [],
@@ -898,40 +695,135 @@
       },
       {
         "id": "final_opt3",
-        "emiScore": 48.01,
-        "boardArea": 160.02,
-        "traceLength": 85.66,
-        "fitness": 58.81,
+        "emiScore": 37.04,
+        "boardArea": 272.58,
+        "traceLength": 70.0,
+        "fitness": 66.14,
         "layout": {
-          "width": 45.0,
-          "height": 35.0,
+          "width": 40.0,
+          "height": 30.0,
           "components": [
             {
-              "id": "CBOOT",
-              "refDes": "CBOOT",
-              "type": "C",
-              "x": 21.74,
-              "y": 16.89,
+              "id": "U1",
+              "refDes": "U1",
+              "type": "U",
+              "x": 21.0,
+              "y": 13.73,
               "rotation": 180.0,
               "side": "top",
-              "footprint": "C0402"
+              "footprint": "SOT-223"
             },
             {
               "id": "CIN1",
               "refDes": "CIN1",
               "type": "C",
-              "x": 24.0,
-              "y": 19.82,
-              "rotation": 90.0,
+              "x": 26.11,
+              "y": 19.05,
+              "rotation": 0.0,
               "side": "top",
-              "footprint": "C1206"
+              "footprint": "C0805"
             },
             {
               "id": "CIN2",
               "refDes": "CIN2",
               "type": "C",
-              "x": 19.7,
-              "y": 21.0,
+              "x": 14.48,
+              "y": 18.05,
+              "rotation": 0.0,
+              "side": "top",
+              "footprint": "C0603"
+            },
+            {
+              "id": "COUT1",
+              "refDes": "COUT1",
+              "type": "C",
+              "x": 27.21,
+              "y": 12.36,
+              "rotation": 0.0,
+              "side": "top",
+              "footprint": "C0805"
+            },
+            {
+              "id": "COUT2",
+              "refDes": "COUT2",
+              "type": "C",
+              "x": 18.92,
+              "y": 7.63,
+              "rotation": 180.0,
+              "side": "top",
+              "footprint": "C0603"
+            },
+            {
+              "id": "R1",
+              "refDes": "R1",
+              "type": "R",
+              "x": 21.71,
+              "y": 10.68,
+              "rotation": 180.0,
+              "side": "top",
+              "footprint": "R0603"
+            },
+            {
+              "id": "R2",
+              "refDes": "R2",
+              "type": "R",
+              "x": 18.48,
+              "y": 10.6,
+              "rotation": 180.0,
+              "side": "top",
+              "footprint": "R0603"
+            },
+            {
+              "id": "J_IN",
+              "refDes": "J_IN",
+              "type": "J",
+              "x": 19.42,
+              "y": 21.32,
+              "rotation": 90.0,
+              "side": "top",
+              "footprint": "CONN_HDR_1x4"
+            },
+            {
+              "id": "J_OUT",
+              "refDes": "J_OUT",
+              "type": "J",
+              "x": 19.02,
+              "y": 5.1,
+              "rotation": 180.0,
+              "side": "top",
+              "footprint": "CONN_HDR_1x4"
+            }
+          ],
+          "ratsnest": [],
+          "rawKicadPcb": null
+        }
+      },
+      {
+        "id": "final_opt4",
+        "emiScore": 36.66,
+        "boardArea": 211.0,
+        "traceLength": 69.27,
+        "fitness": 66.73,
+        "layout": {
+          "width": 40.0,
+          "height": 30.0,
+          "components": [
+            {
+              "id": "CIN1",
+              "refDes": "CIN1",
+              "type": "C",
+              "x": 19.28,
+              "y": 22.19,
+              "rotation": 180.0,
+              "side": "top",
+              "footprint": "C0805"
+            },
+            {
+              "id": "CIN2",
+              "refDes": "CIN2",
+              "type": "C",
+              "x": 18.8,
+              "y": 8.94,
               "rotation": 90.0,
               "side": "top",
               "footprint": "C0603"
@@ -940,39 +832,29 @@
               "id": "COUT1",
               "refDes": "COUT1",
               "type": "C",
-              "x": 32.96,
-              "y": 19.45,
-              "rotation": 90.0,
+              "x": 18.91,
+              "y": 12.78,
+              "rotation": 180.0,
               "side": "top",
-              "footprint": "C1206"
+              "footprint": "C0805"
             },
             {
               "id": "COUT2",
               "refDes": "COUT2",
               "type": "C",
-              "x": 34.91,
-              "y": 19.55,
-              "rotation": 90.0,
+              "x": 18.92,
+              "y": 7.03,
+              "rotation": 180.0,
               "side": "top",
               "footprint": "C0603"
-            },
-            {
-              "id": "D1",
-              "refDes": "D1",
-              "type": "D",
-              "x": 17.24,
-              "y": 18.79,
-              "rotation": 90.0,
-              "side": "top",
-              "footprint": "D_SMA"
             },
             {
               "id": "J_IN",
               "refDes": "J_IN",
               "type": "J",
-              "x": 26.86,
-              "y": 18.58,
-              "rotation": 270.0,
+              "x": 19.16,
+              "y": 19.58,
+              "rotation": 0.0,
               "side": "top",
               "footprint": "CONN_HDR_1x4"
             },
@@ -980,38 +862,658 @@
               "id": "J_OUT",
               "refDes": "J_OUT",
               "type": "J",
-              "x": 30.16,
-              "y": 18.49,
-              "rotation": 270.0,
+              "x": 19.02,
+              "y": 4.62,
+              "rotation": 180.0,
               "side": "top",
               "footprint": "CONN_HDR_1x4"
             },
             {
-              "id": "L1",
-              "refDes": "L1",
-              "type": "L",
-              "x": 12.04,
-              "y": 18.81,
-              "rotation": 0.0,
-              "side": "top",
-              "footprint": "L_SMD_6x6"
-            },
-            {
-              "id": "RFB1",
-              "refDes": "RFB1",
+              "id": "R1",
+              "refDes": "R1",
               "type": "R",
-              "x": 21.65,
-              "y": 20.84,
+              "x": 21.71,
+              "y": 11.53,
               "rotation": 180.0,
               "side": "top",
               "footprint": "R0603"
             },
             {
-              "id": "RFB2",
-              "refDes": "RFB2",
+              "id": "R2",
+              "refDes": "R2",
               "type": "R",
-              "x": 23.82,
-              "y": 16.46,
+              "x": 18.48,
+              "y": 10.85,
+              "rotation": 180.0,
+              "side": "top",
+              "footprint": "R0603"
+            },
+            {
+              "id": "U1",
+              "refDes": "U1",
+              "type": "U",
+              "x": 21.53,
+              "y": 15.86,
+              "rotation": 180.0,
+              "side": "top",
+              "footprint": "SOT-223"
+            }
+          ],
+          "ratsnest": [],
+          "rawKicadPcb": null
+        }
+      },
+      {
+        "id": "final_opt5",
+        "emiScore": 35.86,
+        "boardArea": 239.83,
+        "traceLength": 62.66,
+        "fitness": 67.63,
+        "layout": {
+          "width": 40.0,
+          "height": 30.0,
+          "components": [
+            {
+              "id": "CIN1",
+              "refDes": "CIN1",
+              "type": "C",
+              "x": 20.8,
+              "y": 22.03,
+              "rotation": 180.0,
+              "side": "top",
+              "footprint": "C0805"
+            },
+            {
+              "id": "CIN2",
+              "refDes": "CIN2",
+              "type": "C",
+              "x": 18.8,
+              "y": 9.37,
+              "rotation": 180.0,
+              "side": "top",
+              "footprint": "C0603"
+            },
+            {
+              "id": "COUT1",
+              "refDes": "COUT1",
+              "type": "C",
+              "x": 18.39,
+              "y": 12.88,
+              "rotation": 180.0,
+              "side": "top",
+              "footprint": "C0805"
+            },
+            {
+              "id": "COUT2",
+              "refDes": "COUT2",
+              "type": "C",
+              "x": 19.13,
+              "y": 7.79,
+              "rotation": 180.0,
+              "side": "top",
+              "footprint": "C0603"
+            },
+            {
+              "id": "J_IN",
+              "refDes": "J_IN",
+              "type": "J",
+              "x": 17.64,
+              "y": 19.39,
+              "rotation": 90.0,
+              "side": "top",
+              "footprint": "CONN_HDR_1x4"
+            },
+            {
+              "id": "J_OUT",
+              "refDes": "J_OUT",
+              "type": "J",
+              "x": 19.02,
+              "y": 5.1,
+              "rotation": 180.0,
+              "side": "top",
+              "footprint": "CONN_HDR_1x4"
+            },
+            {
+              "id": "R1",
+              "refDes": "R1",
+              "type": "R",
+              "x": 21.71,
+              "y": 11.3,
+              "rotation": 180.0,
+              "side": "top",
+              "footprint": "R0603"
+            },
+            {
+              "id": "R2",
+              "refDes": "R2",
+              "type": "R",
+              "x": 18.48,
+              "y": 11.07,
+              "rotation": 180.0,
+              "side": "top",
+              "footprint": "R0603"
+            },
+            {
+              "id": "U1",
+              "refDes": "U1",
+              "type": "U",
+              "x": 22.05,
+              "y": 15.86,
+              "rotation": 270.0,
+              "side": "top",
+              "footprint": "SOT-223"
+            }
+          ],
+          "ratsnest": [],
+          "rawKicadPcb": null
+        }
+      },
+      {
+        "id": "final_opt6",
+        "emiScore": 36.66,
+        "boardArea": 216.64,
+        "traceLength": 69.12,
+        "fitness": 66.66,
+        "layout": {
+          "width": 40.0,
+          "height": 30.0,
+          "components": [
+            {
+              "id": "CIN1",
+              "refDes": "CIN1",
+              "type": "C",
+              "x": 19.29,
+              "y": 22.6,
+              "rotation": 180.0,
+              "side": "top",
+              "footprint": "C0805"
+            },
+            {
+              "id": "CIN2",
+              "refDes": "CIN2",
+              "type": "C",
+              "x": 18.8,
+              "y": 8.01,
+              "rotation": 180.0,
+              "side": "top",
+              "footprint": "C0603"
+            },
+            {
+              "id": "COUT1",
+              "refDes": "COUT1",
+              "type": "C",
+              "x": 18.43,
+              "y": 12.9,
+              "rotation": 180.0,
+              "side": "top",
+              "footprint": "C0805"
+            },
+            {
+              "id": "COUT2",
+              "refDes": "COUT2",
+              "type": "C",
+              "x": 18.34,
+              "y": 9.55,
+              "rotation": 180.0,
+              "side": "top",
+              "footprint": "C0603"
+            },
+            {
+              "id": "J_IN",
+              "refDes": "J_IN",
+              "type": "J",
+              "x": 19.16,
+              "y": 19.95,
+              "rotation": 180.0,
+              "side": "top",
+              "footprint": "CONN_HDR_1x4"
+            },
+            {
+              "id": "J_OUT",
+              "refDes": "J_OUT",
+              "type": "J",
+              "x": 19.02,
+              "y": 5.1,
+              "rotation": 180.0,
+              "side": "top",
+              "footprint": "CONN_HDR_1x4"
+            },
+            {
+              "id": "R1",
+              "refDes": "R1",
+              "type": "R",
+              "x": 21.28,
+              "y": 11.71,
+              "rotation": 180.0,
+              "side": "top",
+              "footprint": "R0603"
+            },
+            {
+              "id": "R2",
+              "refDes": "R2",
+              "type": "R",
+              "x": 18.48,
+              "y": 11.11,
+              "rotation": 180.0,
+              "side": "top",
+              "footprint": "R0603"
+            },
+            {
+              "id": "U1",
+              "refDes": "U1",
+              "type": "U",
+              "x": 21.86,
+              "y": 16.03,
+              "rotation": 180.0,
+              "side": "top",
+              "footprint": "SOT-223"
+            }
+          ],
+          "ratsnest": [],
+          "rawKicadPcb": null
+        }
+      },
+      {
+        "id": "final_opt7",
+        "emiScore": 36.14,
+        "boardArea": 201.0,
+        "traceLength": 65.92,
+        "fitness": 67.33,
+        "layout": {
+          "width": 40.0,
+          "height": 30.0,
+          "components": [
+            {
+              "id": "CIN1",
+              "refDes": "CIN1",
+              "type": "C",
+              "x": 19.28,
+              "y": 22.33,
+              "rotation": 180.0,
+              "side": "top",
+              "footprint": "C0805"
+            },
+            {
+              "id": "CIN2",
+              "refDes": "CIN2",
+              "type": "C",
+              "x": 18.8,
+              "y": 9.36,
+              "rotation": 180.0,
+              "side": "top",
+              "footprint": "C0603"
+            },
+            {
+              "id": "COUT1",
+              "refDes": "COUT1",
+              "type": "C",
+              "x": 18.91,
+              "y": 12.65,
+              "rotation": 180.0,
+              "side": "top",
+              "footprint": "C0805"
+            },
+            {
+              "id": "COUT2",
+              "refDes": "COUT2",
+              "type": "C",
+              "x": 18.92,
+              "y": 7.85,
+              "rotation": 180.0,
+              "side": "top",
+              "footprint": "C0603"
+            },
+            {
+              "id": "J_IN",
+              "refDes": "J_IN",
+              "type": "J",
+              "x": 19.16,
+              "y": 19.68,
+              "rotation": 180.0,
+              "side": "top",
+              "footprint": "CONN_HDR_1x4"
+            },
+            {
+              "id": "J_OUT",
+              "refDes": "J_OUT",
+              "type": "J",
+              "x": 19.19,
+              "y": 5.44,
+              "rotation": 180.0,
+              "side": "top",
+              "footprint": "CONN_HDR_1x4"
+            },
+            {
+              "id": "R1",
+              "refDes": "R1",
+              "type": "R",
+              "x": 21.71,
+              "y": 11.53,
+              "rotation": 180.0,
+              "side": "top",
+              "footprint": "R0603"
+            },
+            {
+              "id": "R2",
+              "refDes": "R2",
+              "type": "R",
+              "x": 18.48,
+              "y": 10.89,
+              "rotation": 180.0,
+              "side": "top",
+              "footprint": "R0603"
+            },
+            {
+              "id": "U1",
+              "refDes": "U1",
+              "type": "U",
+              "x": 21.53,
+              "y": 15.92,
+              "rotation": 180.0,
+              "side": "top",
+              "footprint": "SOT-223"
+            }
+          ],
+          "ratsnest": [],
+          "rawKicadPcb": null
+        }
+      },
+      {
+        "id": "final_opt8",
+        "emiScore": 36.14,
+        "boardArea": 204.06,
+        "traceLength": 65.81,
+        "fitness": 67.33,
+        "layout": {
+          "width": 40.0,
+          "height": 30.0,
+          "components": [
+            {
+              "id": "CIN1",
+              "refDes": "CIN1",
+              "type": "C",
+              "x": 19.28,
+              "y": 22.03,
+              "rotation": 180.0,
+              "side": "top",
+              "footprint": "C0805"
+            },
+            {
+              "id": "CIN2",
+              "refDes": "CIN2",
+              "type": "C",
+              "x": 18.8,
+              "y": 9.06,
+              "rotation": 180.0,
+              "side": "top",
+              "footprint": "C0603"
+            },
+            {
+              "id": "COUT1",
+              "refDes": "COUT1",
+              "type": "C",
+              "x": 18.91,
+              "y": 12.52,
+              "rotation": 180.0,
+              "side": "top",
+              "footprint": "C0805"
+            },
+            {
+              "id": "COUT2",
+              "refDes": "COUT2",
+              "type": "C",
+              "x": 18.92,
+              "y": 7.52,
+              "rotation": 180.0,
+              "side": "top",
+              "footprint": "C0603"
+            },
+            {
+              "id": "J_IN",
+              "refDes": "J_IN",
+              "type": "J",
+              "x": 19.16,
+              "y": 19.39,
+              "rotation": 180.0,
+              "side": "top",
+              "footprint": "CONN_HDR_1x4"
+            },
+            {
+              "id": "J_OUT",
+              "refDes": "J_OUT",
+              "type": "J",
+              "x": 19.02,
+              "y": 5.1,
+              "rotation": 180.0,
+              "side": "top",
+              "footprint": "CONN_HDR_1x4"
+            },
+            {
+              "id": "R1",
+              "refDes": "R1",
+              "type": "R",
+              "x": 21.71,
+              "y": 11.53,
+              "rotation": 180.0,
+              "side": "top",
+              "footprint": "R0603"
+            },
+            {
+              "id": "R2",
+              "refDes": "R2",
+              "type": "R",
+              "x": 18.48,
+              "y": 10.6,
+              "rotation": 180.0,
+              "side": "top",
+              "footprint": "R0603"
+            },
+            {
+              "id": "U1",
+              "refDes": "U1",
+              "type": "U",
+              "x": 21.53,
+              "y": 15.63,
+              "rotation": 180.0,
+              "side": "top",
+              "footprint": "SOT-223"
+            }
+          ],
+          "ratsnest": [],
+          "rawKicadPcb": null
+        }
+      },
+      {
+        "id": "final_opt9",
+        "emiScore": 35.94,
+        "boardArea": 239.0,
+        "traceLength": 63.26,
+        "fitness": 67.5,
+        "layout": {
+          "width": 40.0,
+          "height": 30.0,
+          "components": [
+            {
+              "id": "CIN1",
+              "refDes": "CIN1",
+              "type": "C",
+              "x": 19.26,
+              "y": 21.63,
+              "rotation": 180.0,
+              "side": "top",
+              "footprint": "C0805"
+            },
+            {
+              "id": "CIN2",
+              "refDes": "CIN2",
+              "type": "C",
+              "x": 18.95,
+              "y": 10.42,
+              "rotation": 180.0,
+              "side": "top",
+              "footprint": "C0603"
+            },
+            {
+              "id": "COUT1",
+              "refDes": "COUT1",
+              "type": "C",
+              "x": 18.91,
+              "y": 12.18,
+              "rotation": 180.0,
+              "side": "top",
+              "footprint": "C0805"
+            },
+            {
+              "id": "COUT2",
+              "refDes": "COUT2",
+              "type": "C",
+              "x": 18.92,
+              "y": 7.19,
+              "rotation": 180.0,
+              "side": "top",
+              "footprint": "C0603"
+            },
+            {
+              "id": "J_IN",
+              "refDes": "J_IN",
+              "type": "J",
+              "x": 17.11,
+              "y": 19.0,
+              "rotation": 180.0,
+              "side": "top",
+              "footprint": "CONN_HDR_1x4"
+            },
+            {
+              "id": "J_OUT",
+              "refDes": "J_OUT",
+              "type": "J",
+              "x": 19.02,
+              "y": 4.78,
+              "rotation": 180.0,
+              "side": "top",
+              "footprint": "CONN_HDR_1x4"
+            },
+            {
+              "id": "R1",
+              "refDes": "R1",
+              "type": "R",
+              "x": 21.71,
+              "y": 11.53,
+              "rotation": 180.0,
+              "side": "top",
+              "footprint": "R0603"
+            },
+            {
+              "id": "R2",
+              "refDes": "R2",
+              "type": "R",
+              "x": 18.48,
+              "y": 8.72,
+              "rotation": 180.0,
+              "side": "top",
+              "footprint": "R0603"
+            },
+            {
+              "id": "U1",
+              "refDes": "U1",
+              "type": "U",
+              "x": 21.53,
+              "y": 15.27,
+              "rotation": 180.0,
+              "side": "top",
+              "footprint": "SOT-223"
+            }
+          ],
+          "ratsnest": [],
+          "rawKicadPcb": null
+        }
+      },
+      {
+        "id": "final_opt10",
+        "emiScore": 36.07,
+        "boardArea": 233.13,
+        "traceLength": 64.36,
+        "fitness": 67.35,
+        "layout": {
+          "width": 40.0,
+          "height": 30.0,
+          "components": [
+            {
+              "id": "CIN1",
+              "refDes": "CIN1",
+              "type": "C",
+              "x": 19.27,
+              "y": 21.82,
+              "rotation": 180.0,
+              "side": "top",
+              "footprint": "C0805"
+            },
+            {
+              "id": "CIN2",
+              "refDes": "CIN2",
+              "type": "C",
+              "x": 18.95,
+              "y": 9.99,
+              "rotation": 180.0,
+              "side": "top",
+              "footprint": "C0603"
+            },
+            {
+              "id": "COUT1",
+              "refDes": "COUT1",
+              "type": "C",
+              "x": 18.91,
+              "y": 11.73,
+              "rotation": 180.0,
+              "side": "top",
+              "footprint": "C0805"
+            },
+            {
+              "id": "COUT2",
+              "refDes": "COUT2",
+              "type": "C",
+              "x": 18.92,
+              "y": 6.78,
+              "rotation": 180.0,
+              "side": "top",
+              "footprint": "C0603"
+            },
+            {
+              "id": "J_IN",
+              "refDes": "J_IN",
+              "type": "J",
+              "x": 17.11,
+              "y": 19.0,
+              "rotation": 180.0,
+              "side": "top",
+              "footprint": "CONN_HDR_1x4"
+            },
+            {
+              "id": "J_OUT",
+              "refDes": "J_OUT",
+              "type": "J",
+              "x": 19.02,
+              "y": 4.4,
+              "rotation": 180.0,
+              "side": "top",
+              "footprint": "CONN_HDR_1x4"
+            },
+            {
+              "id": "R1",
+              "refDes": "R1",
+              "type": "R",
+              "x": 21.71,
+              "y": 11.35,
+              "rotation": 180.0,
+              "side": "top",
+              "footprint": "R0603"
+            },
+            {
+              "id": "R2",
+              "refDes": "R2",
+              "type": "R",
+              "x": 18.48,
+              "y": 8.29,
               "rotation": 180.0,
               "side": "top",
               "footprint": "R0603"
@@ -1021,415 +1523,10 @@
               "refDes": "U1",
               "type": "U",
               "x": 20.83,
-              "y": 18.68,
-              "rotation": 0.0,
-              "side": "top",
-              "footprint": "SOT-23-6"
-            }
-          ],
-          "ratsnest": [],
-          "rawKicadPcb": null
-        }
-      },
-      {
-        "id": "final_opt4",
-        "emiScore": 48.0,
-        "boardArea": 775.88,
-        "traceLength": 149.56,
-        "fitness": 47.05,
-        "layout": {
-          "width": 45.0,
-          "height": 35.0,
-          "components": [
-            {
-              "id": "U1",
-              "refDes": "U1",
-              "type": "U",
-              "x": 22.4,
-              "y": 17.98,
-              "rotation": 0.0,
-              "side": "top",
-              "footprint": "SOT-23-6"
-            },
-            {
-              "id": "CIN1",
-              "refDes": "CIN1",
-              "type": "C",
-              "x": 37.93,
-              "y": 26.44,
-              "rotation": 0.0,
-              "side": "top",
-              "footprint": "C1206"
-            },
-            {
-              "id": "CIN2",
-              "refDes": "CIN2",
-              "type": "C",
-              "x": 18.67,
-              "y": 20.9,
-              "rotation": 0.0,
-              "side": "top",
-              "footprint": "C0603"
-            },
-            {
-              "id": "L1",
-              "refDes": "L1",
-              "type": "L",
-              "x": 28.9,
-              "y": 17.78,
-              "rotation": 0.0,
-              "side": "top",
-              "footprint": "L_SMD_6x6"
-            },
-            {
-              "id": "CBOOT",
-              "refDes": "CBOOT",
-              "type": "C",
-              "x": 23.24,
-              "y": 20.9,
-              "rotation": 0.0,
-              "side": "top",
-              "footprint": "C0402"
-            },
-            {
-              "id": "D1",
-              "refDes": "D1",
-              "type": "D",
-              "x": 29.79,
-              "y": 12.58,
-              "rotation": 0.0,
-              "side": "top",
-              "footprint": "D_SMA"
-            },
-            {
-              "id": "COUT1",
-              "refDes": "COUT1",
-              "type": "C",
-              "x": 21.3,
-              "y": 6.91,
-              "rotation": 270.0,
-              "side": "top",
-              "footprint": "C1206"
-            },
-            {
-              "id": "COUT2",
-              "refDes": "COUT2",
-              "type": "C",
-              "x": 34.4,
-              "y": 21.4,
-              "rotation": 0.0,
-              "side": "top",
-              "footprint": "C0603"
-            },
-            {
-              "id": "RFB1",
-              "refDes": "RFB1",
-              "type": "R",
-              "x": 21.17,
-              "y": 20.84,
+              "y": 14.82,
               "rotation": 180.0,
               "side": "top",
-              "footprint": "R0603"
-            },
-            {
-              "id": "RFB2",
-              "refDes": "RFB2",
-              "type": "R",
-              "x": 23.82,
-              "y": 15.88,
-              "rotation": 180.0,
-              "side": "top",
-              "footprint": "R0603"
-            },
-            {
-              "id": "J_IN",
-              "refDes": "J_IN",
-              "type": "J",
-              "x": 12.01,
-              "y": 22.57,
-              "rotation": 90.0,
-              "side": "top",
-              "footprint": "CONN_HDR_1x4"
-            },
-            {
-              "id": "J_OUT",
-              "refDes": "J_OUT",
-              "type": "J",
-              "x": 30.37,
-              "y": 28.64,
-              "rotation": 0.0,
-              "side": "top",
-              "footprint": "CONN_HDR_1x4"
-            }
-          ],
-          "ratsnest": [],
-          "rawKicadPcb": null
-        }
-      },
-      {
-        "id": "final_opt5",
-        "emiScore": 48.0,
-        "boardArea": 554.45,
-        "traceLength": 142.53,
-        "fitness": 49.25,
-        "layout": {
-          "width": 45.0,
-          "height": 35.0,
-          "components": [
-            {
-              "id": "U1",
-              "refDes": "U1",
-              "type": "U",
-              "x": 22.4,
-              "y": 17.4,
-              "rotation": 0.0,
-              "side": "top",
-              "footprint": "SOT-23-6"
-            },
-            {
-              "id": "CIN1",
-              "refDes": "CIN1",
-              "type": "C",
-              "x": 36.1,
-              "y": 25.38,
-              "rotation": 0.0,
-              "side": "top",
-              "footprint": "C1206"
-            },
-            {
-              "id": "CIN2",
-              "refDes": "CIN2",
-              "type": "C",
-              "x": 18.9,
-              "y": 20.01,
-              "rotation": 0.0,
-              "side": "top",
-              "footprint": "C0603"
-            },
-            {
-              "id": "L1",
-              "refDes": "L1",
-              "type": "L",
-              "x": 28.9,
-              "y": 17.4,
-              "rotation": 0.0,
-              "side": "top",
-              "footprint": "L_SMD_6x6"
-            },
-            {
-              "id": "CBOOT",
-              "refDes": "CBOOT",
-              "type": "C",
-              "x": 22.21,
-              "y": 19.79,
-              "rotation": 0.0,
-              "side": "top",
-              "footprint": "C0402"
-            },
-            {
-              "id": "D1",
-              "refDes": "D1",
-              "type": "D",
-              "x": 31.59,
-              "y": 10.38,
-              "rotation": 0.0,
-              "side": "top",
-              "footprint": "D_SMA"
-            },
-            {
-              "id": "COUT1",
-              "refDes": "COUT1",
-              "type": "C",
-              "x": 21.3,
-              "y": 6.91,
-              "rotation": 0.0,
-              "side": "top",
-              "footprint": "C1206"
-            },
-            {
-              "id": "COUT2",
-              "refDes": "COUT2",
-              "type": "C",
-              "x": 34.4,
-              "y": 21.4,
-              "rotation": 0.0,
-              "side": "top",
-              "footprint": "C0603"
-            },
-            {
-              "id": "RFB1",
-              "refDes": "RFB1",
-              "type": "R",
-              "x": 17.86,
-              "y": 11.4,
-              "rotation": 0.0,
-              "side": "top",
-              "footprint": "R0603"
-            },
-            {
-              "id": "RFB2",
-              "refDes": "RFB2",
-              "type": "R",
-              "x": 18.23,
-              "y": 13.45,
-              "rotation": 180.0,
-              "side": "top",
-              "footprint": "R0603"
-            },
-            {
-              "id": "J_IN",
-              "refDes": "J_IN",
-              "type": "J",
-              "x": 15.25,
-              "y": 22.58,
-              "rotation": 0.0,
-              "side": "top",
-              "footprint": "CONN_HDR_1x4"
-            },
-            {
-              "id": "J_OUT",
-              "refDes": "J_OUT",
-              "type": "J",
-              "x": 28.52,
-              "y": 24.98,
-              "rotation": 0.0,
-              "side": "top",
-              "footprint": "CONN_HDR_1x4"
-            }
-          ],
-          "ratsnest": [],
-          "rawKicadPcb": null
-        }
-      },
-      {
-        "id": "final_opt6",
-        "emiScore": 48.0,
-        "boardArea": 595.75,
-        "traceLength": 140.75,
-        "fitness": 49.2,
-        "layout": {
-          "width": 45.0,
-          "height": 35.0,
-          "components": [
-            {
-              "id": "U1",
-              "refDes": "U1",
-              "type": "U",
-              "x": 22.4,
-              "y": 17.34,
-              "rotation": 90.0,
-              "side": "top",
-              "footprint": "SOT-23-6"
-            },
-            {
-              "id": "CIN1",
-              "refDes": "CIN1",
-              "type": "C",
-              "x": 36.1,
-              "y": 25.38,
-              "rotation": 0.0,
-              "side": "top",
-              "footprint": "C1206"
-            },
-            {
-              "id": "CIN2",
-              "refDes": "CIN2",
-              "type": "C",
-              "x": 18.84,
-              "y": 19.87,
-              "rotation": 90.0,
-              "side": "top",
-              "footprint": "C0603"
-            },
-            {
-              "id": "L1",
-              "refDes": "L1",
-              "type": "L",
-              "x": 28.9,
-              "y": 17.4,
-              "rotation": 0.0,
-              "side": "top",
-              "footprint": "L_SMD_6x6"
-            },
-            {
-              "id": "CBOOT",
-              "refDes": "CBOOT",
-              "type": "C",
-              "x": 22.21,
-              "y": 19.99,
-              "rotation": 0.0,
-              "side": "top",
-              "footprint": "C0402"
-            },
-            {
-              "id": "D1",
-              "refDes": "D1",
-              "type": "D",
-              "x": 31.59,
-              "y": 10.38,
-              "rotation": 180.0,
-              "side": "top",
-              "footprint": "D_SMA"
-            },
-            {
-              "id": "COUT1",
-              "refDes": "COUT1",
-              "type": "C",
-              "x": 20.66,
-              "y": 5.41,
-              "rotation": 0.0,
-              "side": "top",
-              "footprint": "C1206"
-            },
-            {
-              "id": "COUT2",
-              "refDes": "COUT2",
-              "type": "C",
-              "x": 34.4,
-              "y": 21.4,
-              "rotation": 0.0,
-              "side": "top",
-              "footprint": "C0603"
-            },
-            {
-              "id": "RFB1",
-              "refDes": "RFB1",
-              "type": "R",
-              "x": 21.88,
-              "y": 21.38,
-              "rotation": 180.0,
-              "side": "top",
-              "footprint": "R0603"
-            },
-            {
-              "id": "RFB2",
-              "refDes": "RFB2",
-              "type": "R",
-              "x": 23.06,
-              "y": 14.7,
-              "rotation": 180.0,
-              "side": "top",
-              "footprint": "R0603"
-            },
-            {
-              "id": "J_IN",
-              "refDes": "J_IN",
-              "type": "J",
-              "x": 15.25,
-              "y": 22.84,
-              "rotation": 0.0,
-              "side": "top",
-              "footprint": "CONN_HDR_1x4"
-            },
-            {
-              "id": "J_OUT",
-              "refDes": "J_OUT",
-              "type": "J",
-              "x": 28.52,
-              "y": 24.98,
-              "rotation": 0.0,
-              "side": "top",
-              "footprint": "CONN_HDR_1x4"
+              "footprint": "SOT-223"
             }
           ],
           "ratsnest": [],
@@ -1440,56 +1537,56 @@
     "convergence": [
       {
         "generation": 1,
-        "fitness": 57.74
+        "fitness": 67.05
       },
       {
         "generation": 2,
-        "fitness": 57.74
+        "fitness": 67.33
       },
       {
         "generation": 3,
-        "fitness": 57.74
+        "fitness": 67.33
       },
       {
         "generation": 4,
-        "fitness": 58.32
+        "fitness": 67.5
       },
       {
         "generation": 5,
-        "fitness": 58.81
+        "fitness": 67.5
       },
       {
         "generation": 6,
-        "fitness": 58.81
+        "fitness": 67.5
       },
       {
         "generation": 7,
-        "fitness": 58.81
+        "fitness": 67.5
       },
       {
         "generation": 8,
-        "fitness": 58.81
+        "fitness": 67.63
       }
     ],
     "metrics": {
-      "emiReductionPercent": 0.0,
-      "traceLengthReductionPercent": 10.5,
-      "placementTime": 4.1,
-      "areaReductionPercent": 7.9,
+      "emiReductionPercent": 1.3,
+      "traceLengthReductionPercent": 6.6,
+      "placementTime": 1.0,
+      "areaReductionPercent": 0.0,
       "beforeAfter": {
-        "beforeEmi": 48.0,
-        "afterEmi": 48.01,
-        "emiReductionPercent": 0.0,
-        "beforeTraceLength": 95.72,
-        "afterTraceLength": 85.66,
-        "traceLengthReductionPercent": 10.5,
-        "beforeArea": 173.71,
-        "afterArea": 160.02,
-        "areaReductionPercent": 7.9,
+        "beforeEmi": 36.35,
+        "afterEmi": 35.86,
+        "emiReductionPercent": 1.3,
+        "beforeTraceLength": 67.11,
+        "afterTraceLength": 62.66,
+        "traceLengthReductionPercent": 6.6,
+        "beforeArea": 209.96,
+        "afterArea": 239.83,
+        "areaReductionPercent": 0.0,
         "nluLatency": null,
         "schematicLatency": null,
-        "layoutLatency": 4.1,
-        "totalLatency": 4.1
+        "layoutLatency": 1.0,
+        "totalLatency": 1.0
       }
     }
   },
@@ -1500,17 +1597,17 @@
     "layout": "done"
   },
   "logs": [
-    "[SYSTEM] Loaded reference circuit: 12V-to-5V Synchronous Buck Converter",
-    "[NLU] Specification verified: BUCK | Vin=12V | Vout=5V | Iout=2.5A",
-    "[SCHEMATIC] Generated 12 components and 22 connections",
-    "[OPTIMIZATION] NSGA-II multi-objective optimization converged in 2.48s",
-    "[OPTIMIZATION] EMI reduction: 0.0%, Wirelength reduction: 13.7%",
+    "[SYSTEM] Loaded reference circuit: RP2040 Minimalist Microcontroller Board",
+    "[NLU] Specification verified: MCU_BOARD | Vin=5V | Vout=3.3V | Iout=0.5A",
+    "[SCHEMATIC] Generated 17 components and 36 connections",
+    "[OPTIMIZATION] NSGA-II multi-objective optimization converged in 3.89s",
+    "[OPTIMIZATION] EMI reduction: 0.0%, Wirelength reduction: 11.2%",
     "[OPTIMIZATION] Pareto front extracted with 12 non-dominated trade-off candidates",
-    "[2026-12-05T14:15:52.758134+00:00] Loaded reference circuit example '12V-to-5V Synchronous Buck Converter' into project.",
-    "[2026-12-05T14:16:10.761310+00:00] NLU Stage completed: BUCK spec created.",
-    "[2026-12-05T14:16:10.858626+00:00] Schematic Stage completed: 12 nodes, 22 connections.",
-    "[2026-12-05T14:16:15.042722+00:00] Layout Optimization completed: EMI reduction=0.0%, Wirelength reduction=10.5%."
+    "[2026-12-05T17:59:25.390465+00:00] Loaded reference circuit example 'RP2040 Minimalist Microcontroller Board' into project.",
+    "[2026-12-05T17:59:31.148880+00:00] Schematic Stage completed: 17 nodes, 36 connections.",
+    "[2026-12-05T18:03:37.775058+00:00] Schematic Stage completed: 9 nodes, 16 connections.",
+    "[2026-12-05T18:03:38.973419+00:00] Layout Optimization completed: EMI reduction=1.3%, Wirelength reduction=6.6%."
   ],
-  "createdAt": "2026-12-05T14:15:52.758134+00:00",
-  "updatedAt": "2026-12-05T14:16:15.042722+00:00"
+  "createdAt": "2026-12-05T17:59:25.390465+00:00",
+  "updatedAt": "2026-12-05T18:03:38.973419+00:00"
 }

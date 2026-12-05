@@ -35,6 +35,7 @@ import {
   Cell,
 } from 'recharts';
 import type { PlacedComponent } from '@/components/workspace/PCBViewer3D';
+import { SchematicFlowView } from '@/components/workspace/SchematicFlowView';
 import { parseSpec, BACKEND_URL } from '@/lib/api/mockClient';
 import type { CircuitSpec, OptimizationPoint } from '@/lib/types';
 
@@ -483,8 +484,9 @@ function SpecView() {
 function SchematicView() {
   const activeProject = useActiveProject();
   const runStage = useAppStore((state) => state.runStage);
+  const setActiveTab = useAppStore((state) => state.setActiveTab);
   const schematic = activeProject.schematic;
-  const [showRaw, setShowRaw] = useState(false);
+  const [viewMode, setViewMode] = useState<'graph' | 'table' | 'raw'>('graph');
 
   if (!schematic) {
     return (
@@ -507,36 +509,62 @@ function SchematicView() {
     );
   }
 
+  const handleProceedToLayout = () => {
+    if (activeProject.optimization) {
+      setActiveTab('pcb');
+    } else {
+      void runStage('layout');
+    }
+  };
+
   return (
-    <div className="flex-1 flex flex-col overflow-hidden">
-      {/* Header */}
-      <div className="px-6 py-4 border-b border-zinc-800 flex items-center justify-between shrink-0 bg-zinc-950/40">
-        <div>
-          <span className="text-[11px] font-mono uppercase tracking-wider text-emerald-400">
-            Synthesized Netlist Graph
-          </span>
-          <h2 className="text-base font-semibold text-zinc-100">
-            {schematic.nodes.length} Components • {schematic.edges.length} Interconnect Nets
-          </h2>
-        </div>
-        <div className="flex items-center gap-2">
-          {schematic.rawKicadSch && (
-            <button
-              onClick={() => setShowRaw(!showRaw)}
-              className="px-2.5 py-1 rounded bg-zinc-900 hover:bg-zinc-800 text-zinc-300 text-xs font-mono border border-zinc-800 transition-colors"
-            >
-              {showRaw ? 'View Graph Nodes' : 'View .kicad_sch'}
-            </button>
-          )}
-        </div>
+    <div className="flex-1 flex flex-col overflow-hidden relative">
+      {/* Compact Top-Right View Mode Switcher */}
+      <div className="absolute top-4 right-80 z-20 flex items-center gap-1.5 p-1 rounded-lg bg-zinc-950/90 border border-zinc-800 shadow-lg backdrop-blur-sm text-xs font-mono">
+        <button
+          onClick={() => setViewMode('graph')}
+          className={`px-2.5 py-1 rounded transition-colors ${
+            viewMode === 'graph'
+              ? 'bg-indigo-600 text-white'
+              : 'text-zinc-400 hover:text-zinc-200'
+          }`}
+        >
+          Graph
+        </button>
+        <button
+          onClick={() => setViewMode('table')}
+          className={`px-2.5 py-1 rounded transition-colors ${
+            viewMode === 'table'
+              ? 'bg-indigo-600 text-white'
+              : 'text-zinc-400 hover:text-zinc-200'
+          }`}
+        >
+          Netlist Table
+        </button>
+        {schematic.rawKicadSch && (
+          <button
+            onClick={() => setViewMode('raw')}
+            className={`px-2.5 py-1 rounded transition-colors ${
+              viewMode === 'raw'
+                ? 'bg-indigo-600 text-white'
+                : 'text-zinc-400 hover:text-zinc-200'
+            }`}
+          >
+            .kicad_sch
+          </button>
+        )}
       </div>
 
-      {showRaw && schematic.rawKicadSch ? (
-        <div className="flex-1 p-4 overflow-y-auto bg-zinc-950 font-mono text-xs text-zinc-400">
+      {viewMode === 'graph' ? (
+        <div className="flex-1 relative min-h-0">
+          <SchematicFlowView schematic={schematic} onProceedToLayout={handleProceedToLayout} />
+        </div>
+      ) : viewMode === 'raw' && schematic.rawKicadSch ? (
+        <div className="flex-1 p-4 pt-16 overflow-y-auto bg-zinc-950 font-mono text-xs text-zinc-400">
           <pre className="whitespace-pre leading-relaxed">{schematic.rawKicadSch}</pre>
         </div>
       ) : (
-        <div className="flex-1 overflow-y-auto p-6 space-y-6">
+        <div className="flex-1 overflow-y-auto p-6 pt-16 space-y-6">
           {/* Components Table */}
           <div className="rounded-lg border border-zinc-800 overflow-hidden">
             <div className="px-4 py-2 bg-zinc-900/80 border-b border-zinc-800 text-xs font-semibold text-zinc-300 uppercase tracking-wider font-mono">

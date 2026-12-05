@@ -37,12 +37,11 @@ RUN pip install --no-cache-dir --upgrade pip && \
 # Copy application source tree
 COPY backend /app/backend
 COPY pipeline /app/pipeline
-COPY checkpoints /app/checkpoints
 COPY data /app/data
 COPY run_pipeline.py /app/run_pipeline.py
 
-# Create required runtime data folders
-RUN mkdir -p /app/backend/data /app/jobs /app/data/circuits /app/data/placements /app/data/rendered /app/data/simulation
+# Create required runtime data and checkpoints folders
+RUN mkdir -p /app/checkpoints /app/backend/data /app/jobs /app/data/circuits /app/data/placements /app/data/rendered /app/data/simulation
 
 EXPOSE 8000
 

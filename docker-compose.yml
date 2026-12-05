@@ -67,7 +67,7 @@ services:
       context: .
       dockerfile: Dockerfile.frontend
       args:
-        - NEXT_PUBLIC_API_URL=http://localhost:8000
+        - NEXT_PUBLIC_BACKEND_URL=${NEXT_PUBLIC_BACKEND_URL:-http://localhost:8000}
     image: nl2pcb-frontend:latest
     container_name: nl2pcb-frontend
     restart: unless-stopped
@@ -76,7 +76,10 @@ services:
     environment:
       - PORT=3000
       - NODE_ENV=production
-      - NEXT_PUBLIC_API_URL=http://localhost:8000
+      - NEXT_PUBLIC_BACKEND_URL=${NEXT_PUBLIC_BACKEND_URL:-http://localhost:8000}
+      - BACKEND_API_URL=http://backend:8000
+    env_file:
+      - .env.local
     depends_on:
       backend:
         condition: service_healthy

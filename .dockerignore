@@ -1,0 +1,17 @@
+node_modules
+.next
+out
+build
+.git
+.gitignore
+venv
+.venv
+backend/.venv
+__pycache__
+*.pyc
+.pytest_cache
+jobs
+backend/jobs
+dvc_storage
+checkpoints
+*.log
