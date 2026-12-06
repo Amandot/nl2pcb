@@ -275,7 +275,7 @@ function computeSignalFlowLayout(schematic: SchematicGraph): {
       : "#6366f1";
 
     flowEdges.push({
-      id: e.id || `edge-${idx}`,
+      id: `${e.id || 'edge'}-${idx}`,
       source: e.source,
       target: e.target,
       label: e.netName || undefined,

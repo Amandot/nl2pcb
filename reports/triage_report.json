@@ -1,0 +1,11 @@
+{
+  "status": "unavailable",
+  "reason": "CNN checkpoint missing at D:\\nl\\nl2pcb\\checkpoints\\cnn_surrogate.pt; cannot calibrate triage on untrained weights.",
+  "tau": null,
+  "escalation_rate": null,
+  "verified_candidates_count": 0,
+  "verified_mae_db": null,
+  "confident_sample_count": 0,
+  "confident_sample_mae_db": null,
+  "triage_meaningful": null
+}

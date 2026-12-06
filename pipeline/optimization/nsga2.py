@@ -338,6 +338,59 @@ class NSGA2Optimizer:
         best_overall = max(population, key=lambda ind: ind.fitness.composite_fitness)
         final_pareto_inds = [ind for ind in population if ind.rank == 0]
 
+        # Post-optimization Confidence Triage (outside the NSGA-II loop)
+        from pipeline.cnn.inference import DEFAULT_CNN_CHECKPOINT, predict_emi_mc_batch
+        from pipeline.rendering.rasterizer import LayoutRasterizer
+        from pipeline.topologies.base import Component as TopoComponent
+        import json as _json
+        from pathlib import Path as _Path
+
+        calib_path = _Path(__file__).resolve().parent.parent.parent / "checkpoints" / "triage_calibration.json"
+        tau = None
+        if calib_path.exists():
+            try:
+                with open(calib_path, "r", encoding="utf-8") as cf:
+                    calib_data = _json.load(cf)
+                if calib_data.get("status") == "ok" and calib_data.get("tau") is not None:
+                    tau = float(calib_data["tau"])
+            except Exception as exc:
+                print(f"[!] WARNING: Failed to read triage calibration {calib_path}: {exc}")
+
+        cnn_available = DEFAULT_CNN_CHECKPOINT.exists()
+        triage_results: List[Dict[str, Any]] = []
+        if cnn_available:
+            rast = LayoutRasterizer(image_size=256)
+            imgs = []
+            for ind in final_pareto_inds:
+                t_spec = copy.deepcopy(self.circuit_spec)
+                for ref, pos in ind.layout.items():
+                    if ref in t_spec.components:
+                        t_spec.components[ref].x = pos["x"]
+                        t_spec.components[ref].y = pos["y"]
+                        t_spec.components[ref].rotation = pos["rotation"]
+                img_np, _ = rast.render(t_spec, return_image=False)
+                imgs.append(img_np)
+            mc_preds = predict_emi_mc_batch(np.stack(imgs, axis=0), num_mc_samples=20)
+            for mean_emi, std_emi in mc_preds:
+                status = "cnn_confident" if (tau is not None and std_emi <= tau) else "uncertain_unverified"
+                triage_results.append({
+                    "emi_cnn": mean_emi,
+                    "emi_std": std_emi,
+                    "triage_status": status,
+                    "emi_openems": None,
+                    "emi_source": "cnn_surrogate",
+                })
+        else:
+            print("[!] WARNING: CNN checkpoint missing — triage marking all Pareto candidates as uncertain_unverified (emi_source=analytical_fallback).")
+            for _ in final_pareto_inds:
+                triage_results.append({
+                    "emi_cnn": None,
+                    "emi_std": None,
+                    "triage_status": "uncertain_unverified",
+                    "emi_openems": None,
+                    "emi_source": "analytical_fallback",
+                })
+
         final_pareto_points = [
             {
                 "id": f"final_opt{idx}",
@@ -345,7 +398,8 @@ class NSGA2Optimizer:
                 "boardArea": round(float(ind.fitness.board_area_mm2), 2),
                 "traceLength": round(float(ind.fitness.trace_length_mm), 2),
                 "fitness": round(float(ind.fitness.composite_fitness), 2),
-                "layout": layout_to_pcb_format(self.circuit_spec, ind.layout)
+                "layout": layout_to_pcb_format(self.circuit_spec, ind.layout),
+                **triage_results[idx],
             }
             for idx, ind in enumerate(final_pareto_inds)
         ]

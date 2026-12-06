@@ -93,6 +93,11 @@ export interface OptimizationPoint {
   traceLength: number;
   fitness: number;
   layout: PCBLayout; // The candidate layout for this point
+  emi_cnn?: number | null;
+  emi_std?: number | null;
+  triage_status?: 'cnn_confident' | 'openems_verified' | 'uncertain_unverified' | string;
+  emi_openems?: number | null;
+  emi_source?: string;
 }
 
 export interface OptimizationData {

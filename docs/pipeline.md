@@ -199,3 +199,44 @@ Based on Phase 9 end-to-end benchmark runs across all 5 reference topologies:
 
 - **Surrogate Calibration Agreement:** Evaluated against fresh OpenEMS 3D FDTD electromagnetic simulations with **MAE = 1.22 points**, Pearson correlation **$r = 0.9857$**, and **zero drift detected**.
 - **Design Time Acceleration:** Design turnaround time reduced from **15.5 human engineering hours down to 68 seconds** (>99.8% reduction in turnaround time).
+
+---
+
+## 6. What Is Implemented and Measured
+
+This section records the exact verified state of the codebase and the measured outputs from `reports/` (on Intel64 CPU, 4 logical cores, `torch 2.15.0+cpu`, no GPU, no DVC checkpoints pulled, and no local `openEMS`, `kicad-cli`, or `freerouting.jar`):
+
+### Per-Stage Implementation & Measured Numbers
+
+1. **NLU (`backend/gemini_nlp_service.py`, `backend/nlp_parser.py`)**
+   - **Implemented:** Gemini (`gemini-3.5-flash-lite`) structured JSON parser with deterministic regex fallback.
+   - **Measured (`reports/validation_summary.json`):** `buck` = `4.583s`, `boost` = `0.582s`, `ldo` = `0.520s`, `opamp_filter` = `0.511s`, `mcu_board` = `0.598s` (all 5 reference circuits parsed cleanly).
+
+2. **Schematic Synthesis (`pipeline/topologies/`, `backend/export_service.py`, `backend/synthesis.py`)**
+   - **Implemented:** 5 parameterized Python topology generators (`buck`, `boost`, `ldo`, `opamp_filter`, `mcu_board`) and KiCad `.kicad_sch` S-expression export. Separate `/api/synthesis/generate` endpoint supports 3 static `.ato` templates (`buck.ato`, `boost.ato`, `ldo.ato`).
+   - **Measured (`reports/validation_summary.json`, `reports/ato_consistency.json`):** Python schematic generation takes `<= 0.001s` per circuit (`buck`: 12 comps, `boost`: 11 comps, `ldo`: 9 comps). `ato build` timed out after 25s on all 3 templates (`status: "unavailable"`).
+
+3. **Placement & Multi-Objective Optimization (`pipeline/gnn/models.py`, `pipeline/optimization/nsga2.py`)**
+   - **Implemented:** `CircuitGraphSAGE` / `CircuitGAT` placement proposer/scorer + NSGA-II (`pop_size=12, generations=8`) with DRC overlap/boundary repair.
+   - **Measured (`reports/validation_summary.json`, baseline = 100 random placements mean):**
+     - `buck`: Opt `2.809s` | EMI `72.79 → 43.64` (`analytical_fallback`) | HPWL `216.57mm → 81.69mm` | Area `807.45mm² → 264.48mm²` | Geom Overlap/Bound `0.0 / 0.0`
+     - `boost`: Opt `1.043s` | EMI `71.35 → 44.85` (`analytical_fallback`) | HPWL `194.32mm → 73.34mm` | Area `800.58mm² → 276.52mm²` | Geom Overlap/Bound `0.0 / 0.0`
+     - `ldo`: Opt `1.266s` | EMI `47.14 → 35.64` (`analytical_fallback`) | HPWL `133.83mm → 62.60mm` | Area `529.67mm² → 192.40mm²` | Geom Overlap/Bound `0.0 / 0.0`
+     - `opamp_filter`: Opt `1.664s` | EMI `63.71 → 44.03` (`analytical_fallback`) | HPWL `207.87mm → 106.95mm` | Area `654.16mm² → 223.50mm²` | Geom Overlap/Bound `0.0 / 0.0`
+     - `mcu_board`: Opt `2.322s` | EMI `76.89 → 48.19` (`analytical_fallback`) | HPWL `334.70mm → 118.26mm` | Area `1018.00mm² → 347.36mm²` | Geom Overlap/Bound `0.0 / 0.0`
+   - **Note:** `checkpoints/gnn_placement.pt` was missing (`dvc pull` failed), so GNN ran with initialized weights.
+
+4. **CNN EMI Surrogate & Confidence Triage (`pipeline/cnn/inference.py`, `scripts/benchmark_inference.py`, `scripts/calibrate_triage.py`)**
+   - **Implemented:** `LayoutResNet` (280k-param 4-channel `256×256` ResNet with MC Dropout `N=20`), post-optimization Pareto-front triage, capped `openems_verify` background job, and Optimization table Confidence column.
+   - **Measured (`reports/inference_benchmark.json`, `reports/triage_report.json`):** `status: "unavailable"` because `checkpoints/cnn_surrogate.pt` and held-out OpenEMS labels are missing (`dvc pull` failed). NSGA-II loudly logs and tags all candidates with `emi_source: "analytical_fallback"` and `triage_status: "uncertain_unverified"`.
+
+5. **Routing & KiCad DRC (`backend/routing_worker.py`, `scripts/validate_reference_circuits.py`)**
+   - **Implemented:** FreeRouting + `kicad-cli` Specctra/DRC integration.
+   - **Measured (`reports/validation_summary.json`):** `status: "unavailable"` locally (`kicad-cli` and `freerouting.jar` not installed on Windows host).
+
+### Explicitly Not Implemented
+- **S-parameter GNN** (trace/via graph neural network for 0.1–10 GHz S-parameters).
+- **Trace-bend and ground-stitching via electromagnetic modeling** in the GNN.
+- **Hard-coded passivity (`|S| <= 1`) or port-symmetry (`S12 = S21`) output constraints**.
+- **PCBWorld benchmark evaluation** or GNN ablation studies.
+- **LLM-authored `.ato` code generation** in the main pipeline (the active pipeline uses Python topology generators; `synthesis.py` uses static `.ato` templates).

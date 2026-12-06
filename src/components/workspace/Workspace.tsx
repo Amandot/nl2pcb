@@ -120,8 +120,12 @@ const DEFAULT_PACKAGES = [
 
 function parseNumeric(val: number | string | undefined, fallback: number): number {
   if (val === undefined || val === null) return fallback;
-  const match = String(val).match(/[-+]?\d*\.?\d+/);
-  return match ? parseFloat(match[0]) : fallback;
+  const s = String(val).trim().toLowerCase();
+  const match = s.match(/[-+]?\d*\.?\d+/);
+  if (!match) return fallback;
+  const num = parseFloat(match[0]);
+  if (s.includes('ma') || s.includes('mv')) return num / 1000;
+  return num;
 }
 
 function SpecView() {
@@ -1297,6 +1301,7 @@ function OptimizationDashboard() {
                 <th className="px-4 py-2.5">Candidate ID</th>
                 <th className="px-4 py-2.5">Strategy</th>
                 <th className="px-4 py-2.5">EMI Score</th>
+                <th className="px-4 py-2.5">Confidence</th>
                 <th className="px-4 py-2.5">Board Area</th>
                 <th className="px-4 py-2.5">Trace Length</th>
                 <th className="px-4 py-2.5">Fitness</th>
@@ -1324,6 +1329,29 @@ function OptimizationDashboard() {
                       </span>
                     </td>
                     <td className="px-4 py-2.5 text-emerald-400">{pt.emiScore?.toFixed(1)} dBµV/m</td>
+                    <td className="px-4 py-2.5">
+                      {(() => {
+                        const st = pt.triage_status || 'uncertain_unverified';
+                        const badgeCls =
+                          st === 'cnn_confident'
+                            ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                            : st === 'openems_verified'
+                            ? 'bg-sky-500/15 text-sky-300 border-sky-500/30'
+                            : 'bg-amber-500/15 text-amber-300 border-amber-500/30';
+                        return (
+                          <div className="flex flex-col gap-0.5">
+                            <span className={`px-2 py-0.5 rounded border text-[10px] w-fit ${badgeCls}`}>
+                              {st}
+                            </span>
+                            {pt.emi_openems != null && (
+                              <span className="text-[10px] text-sky-300">
+                                OpenEMS: {pt.emi_openems.toFixed(1)} dBµV/m
+                              </span>
+                            )}
+                          </div>
+                        );
+                      })()}
+                    </td>
                     <td className="px-4 py-2.5 text-zinc-200">{pt.boardArea?.toFixed(0)} mm²</td>
                     <td className="px-4 py-2.5 text-zinc-300">{pt.traceLength?.toFixed(1)} mm</td>
                     <td className="px-4 py-2.5 font-bold text-zinc-100">{pt.fitness?.toFixed(2)}</td>

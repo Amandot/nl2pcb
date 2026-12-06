@@ -20,6 +20,12 @@ from pipeline.topologies.base import CircuitSpec
 _GLOBAL_CNN_CACHE: Dict[str, LayoutResNet] = {}
 DEFAULT_CNN_CHECKPOINT = Path(__file__).resolve().parent.parent.parent / "checkpoints" / "cnn_surrogate.pt"
 _GLOBAL_RASTERIZER = LayoutRasterizer(image_size=256)
+_WARNED_MISSING_CNN = False
+
+
+def is_cnn_checkpoint_available(checkpoint_path: Optional[Union[str, Path]] = None) -> bool:
+    ckpt = Path(checkpoint_path) if checkpoint_path else DEFAULT_CNN_CHECKPOINT
+    return ckpt.exists()
 
 
 def load_cnn_model(
@@ -27,6 +33,7 @@ def load_cnn_model(
     device: str = "cpu"
 ) -> LayoutResNet:
     """Retrieves cached model or loads trained weights from checkpoint."""
+    global _WARNED_MISSING_CNN
     ckpt = str(checkpoint_path or DEFAULT_CNN_CHECKPOINT)
     if ckpt in _GLOBAL_CNN_CACHE:
         return _GLOBAL_CNN_CACHE[ckpt]
@@ -38,9 +45,11 @@ def load_cnn_model(
             model.load_state_dict(state_dict)
             print(f"[+] Loaded CNN EMI surrogate checkpoint from {ckpt}")
         except Exception as e:
-            print(f"[!] Warning: Could not load checkpoint {ckpt} ({e}). Using initialized weights.")
+            print(f"[!] WARNING: Could not load CNN checkpoint {ckpt} ({e}). Using UNTRAINED initialized weights!")
     else:
-        print(f"[*] Checkpoint {ckpt} not found. Running with initialized LayoutResNet.")
+        if not _WARNED_MISSING_CNN:
+            print(f"[!] WARNING: CNN checkpoint {ckpt} NOT FOUND. Running with UNTRAINED LayoutResNet weights (emi_source=untrained_cnn)!")
+            _WARNED_MISSING_CNN = True
 
     model.eval()
     _GLOBAL_CNN_CACHE[ckpt] = model
@@ -173,12 +182,12 @@ def predict_emi_batch(
 def predict_emi_with_uncertainty(
     layout_image: Union[torch.Tensor, np.ndarray, str, Path, CircuitSpec, Dict[str, Any]],
     model: Optional[LayoutResNet] = None,
-    num_mc_samples: int = 10,
+    num_mc_samples: int = 20,
     device: str = "cpu"
 ) -> Tuple[float, float]:
     """
     Predicts composite EMI score alongside epistemic uncertainty via Monte Carlo Dropout.
-    High uncertainty flags layout topologies outside the training distribution (optimizer drift).
+    Runs N stochastic forward passes (default N=20, configurable).
 
     Returns:
         Tuple of (predicted_score_mean, uncertainty_std).
@@ -188,7 +197,37 @@ def predict_emi_with_uncertainty(
 
     tensor = _to_tensor(layout_image, device=device)
     mean_t, unc_t = model.predict_with_uncertainty(tensor, num_mc_samples=num_mc_samples)
-    return round(float(mean_t.item()), 2), round(float(unc_t.item()), 3)
+    return round(float(mean_t.item()), 2), round(float(unc_t.item()), 4)
+
+
+def predict_emi_mc_batch(
+    layout_images: Union[List[Any], torch.Tensor, np.ndarray],
+    model: Optional[LayoutResNet] = None,
+    num_mc_samples: int = 20,
+    device: str = "cpu",
+) -> List[Tuple[float, float]]:
+    """
+    Batched Monte Carlo Dropout uncertainty estimation for post-optimization triage.
+    Runs `num_mc_samples` stochastic forward passes (dropout enabled) and returns
+    [(mean_emi, std_emi), ...] per layout.
+    """
+    if model is None:
+        model = load_cnn_model(device=device)
+
+    if isinstance(layout_images, torch.Tensor) and layout_images.dim() == 4:
+        all_tensors = layout_images.float().to(device)
+    elif isinstance(layout_images, np.ndarray) and layout_images.ndim == 4:
+        all_tensors = torch.from_numpy(layout_images).float().to(device)
+    else:
+        t_list = [_to_tensor(item, device=device).squeeze(0) for item in layout_images]
+        if not t_list:
+            return []
+        all_tensors = torch.stack(t_list, dim=0)
+
+    mean_t, std_t = model.predict_with_uncertainty(all_tensors, num_mc_samples=num_mc_samples)
+    means = mean_t.view(-1).cpu().numpy()
+    stds = std_t.view(-1).cpu().numpy()
+    return [(round(float(m), 2), round(float(s), 4)) for m, s in zip(means, stds)]
 
 
 def predict_emi_detailed(

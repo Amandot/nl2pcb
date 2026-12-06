@@ -104,6 +104,11 @@ class OptimizationPoint(BaseModel):
     traceLength: float
     fitness: float
     layout: PCBLayout
+    emi_cnn: Optional[float] = None
+    emi_std: Optional[float] = None
+    triage_status: str = "uncertain_unverified"
+    emi_openems: Optional[float] = None
+    emi_source: str = "analytical_fallback"
 
 class BeforeAfterComparison(BaseModel):
     beforeEmi: float
@@ -203,6 +208,7 @@ class JobRunRequest(BaseModel):
     generations: Optional[int] = None
     pop_size: Optional[int] = None
     seed: Optional[int] = None
+    max_openems_candidates: Optional[int] = 3
 
 
 class JobStatusResponse(BaseModel):

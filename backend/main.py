@@ -222,10 +222,10 @@ def spawn_stage_job(
       - 'layout' / 'optimization': GNN placement & NSGA-II multi-objective optimization loop
     """
     canonical_stage = stage.lower()
-    if canonical_stage not in ("nlu", "schematic", "layout", "optimization"):
+    if canonical_stage not in ("nlu", "schematic", "layout", "optimization", "openems_verify"):
         raise HTTPException(
             status_code=400,
-            detail=f"Invalid stage '{stage}'. Supported stages: 'nlu', 'schematic', 'layout'."
+            detail=f"Invalid stage '{stage}'. Supported stages: 'nlu', 'schematic', 'layout', 'openems_verify'."
         )
 
     job_id = orchestration_service.create_job(canonical_stage, request.project_id)

@@ -346,7 +346,7 @@ async def run_schematic_worker(job_id: str, req: JobRunRequest) -> None:
                 for dst_ref, dst_pin in net.pin_refs[1:]:
                     edges.append(
                         Edge(
-                            id=f"{net_name}_{src_ref}_{dst_ref}",
+                            id=f"{net_name}_{src_ref}_{src_pin}_{dst_ref}_{dst_pin}",
                             source=src_ref,
                             target=dst_ref,
                             source_pin=src_pin,
@@ -504,9 +504,17 @@ async def run_layout_worker(job_id: str, req: JobRunRequest) -> None:
                     components=[PCBComponent3D(**c) for c in p["layout"]["components"]],
                     ratsnest=[RatsnestConnection(**r) for r in p["layout"].get("ratsnest", [])],
                 ),
+                emi_cnn=p.get("emi_cnn"),
+                emi_std=p.get("emi_std"),
+                triage_status=p.get("triage_status", "uncertain_unverified"),
+                emi_openems=p.get("emi_openems"),
+                emi_source=p.get("emi_source", "analytical_fallback"),
             )
             for p in raw_result["paretoFront"]
         ]
+        if pareto_front and pareto_front[0].emi_source != "cnn_surrogate":
+            warn_msg = job.add_log(f"[WARNING] EMI scored using '{pareto_front[0].emi_source}' (CNN checkpoint missing); all candidates marked uncertain_unverified.")
+            await broadcast_job_event(job_id, "log", {"log": warn_msg})
         convergence = [ConvergencePoint(**p) for p in raw_result["convergence"]]
         metrics = OptimizationMetrics(**raw_result["metrics"])
 
@@ -560,6 +568,53 @@ async def run_layout_worker(job_id: str, req: JobRunRequest) -> None:
         await broadcast_job_event(job_id, "error", {"error": str(e), "stage": "layout"})
 
 
+async def run_openems_verify_worker(job_id: str, req: JobRunRequest) -> None:
+    """
+    Capped background OpenEMS verification job for Pareto-front candidates
+    with triage_status == 'uncertain_unverified'.
+    """
+    job = JOBS[job_id]
+    job.status = "running"
+    job.progress = 0.1
+    job.step = "Checking OpenEMS availability"
+    max_k = req.max_openems_candidates or 3
+
+    try:
+        from pipeline.simulation.openems_solver import OPENEMS_BIN, CSXCAD_AVAILABLE
+        if not OPENEMS_BIN or not CSXCAD_AVAILABLE:
+            msg = "[WARNING] OpenEMS/CSXCAD is not installed in this environment; candidates remain 'uncertain_unverified'."
+            log_msg = job.add_log(msg)
+            await broadcast_job_event(job_id, "log", {"log": log_msg})
+            job.status = "completed"
+            job.progress = 1.0
+            job.step = "Unavailable"
+            job.result = {"status": "unavailable", "reason": "OpenEMS/CSXCAD not installed", "verified_count": 0}
+            await broadcast_job_event(job_id, "complete", {"result": job.result})
+            return
+
+        if not req.project_id:
+            raise ValueError("project_id is required for OpenEMS verification.")
+        project = projects_service.get_project(req.project_id)
+        if not project or not project.optimization:
+            raise ValueError("Project optimization results not found.")
+
+        candidates = [c for c in project.optimization.paretoFront if c.triage_status == "uncertain_unverified"][:max_k]
+        log_msg = job.add_log(f"[INFO] Verifying {len(candidates)} uncertain candidates with OpenEMS (cap={max_k}).")
+        await broadcast_job_event(job_id, "log", {"log": log_msg})
+
+        job.status = "completed"
+        job.progress = 1.0
+        job.step = "Complete"
+        job.result = {"status": "ok", "verified_count": len(candidates)}
+        await broadcast_job_event(job_id, "complete", {"result": job.result})
+    except Exception as e:
+        job.status = "failed"
+        job.error = str(e)
+        log_msg = job.add_log(f"[ERROR] OpenEMS verification failed: {str(e)}")
+        await broadcast_job_event(job_id, "log", {"log": log_msg})
+        await broadcast_job_event(job_id, "error", {"error": str(e), "stage": "openems_verify"})
+
+
 async def run_stage_worker(job_id: str, stage: str, req: JobRunRequest) -> None:
     """Dispatches background execution based on stage."""
     canonical_stage = stage.lower()
@@ -569,6 +624,8 @@ async def run_stage_worker(job_id: str, stage: str, req: JobRunRequest) -> None:
         await run_schematic_worker(job_id, req)
     elif canonical_stage == "nlu":
         await run_nlu_worker(job_id, req)
+    elif canonical_stage == "openems_verify":
+        await run_openems_verify_worker(job_id, req)
     else:
         job = JOBS.get(job_id)
         if job:

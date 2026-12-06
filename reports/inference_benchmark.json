@@ -1,0 +1,15 @@
+{
+  "status": "unavailable",
+  "reason": "CRITICAL: Real CNN checkpoint not found at D:\\nl\\nl2pcb\\checkpoints\\cnn_surrogate.pt. Cannot benchmark untrained weights.",
+  "checkpoint_path": "D:\\nl\\nl2pcb\\checkpoints\\cnn_surrogate.pt",
+  "hardware": {
+    "cpu_model": "Intel64 Family 6 Model 142 Stepping 9, GenuineIntel",
+    "platform": "Windows-10-10.0.22631-SP0",
+    "cpu_cores_logical": 4,
+    "gpu_available": false,
+    "gpu_model": null,
+    "torch_version": "2.15.0+cpu",
+    "python_version": "3.11.0"
+  },
+  "under_10ms_batch1": null
+}

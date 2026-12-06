@@ -22,6 +22,7 @@ from pipeline.cnn.inference import predict_emi_batch, DEFAULT_CNN_CHECKPOINT
 from pipeline.rendering.rasterizer import LayoutRasterizer
 
 _RASTERIZER = LayoutRasterizer(image_size=256)
+_WARNED_ANALYTICAL_FALLBACK = False
 
 
 class FitnessVector:
@@ -156,6 +157,10 @@ def evaluate_population_objectives(
     if DEFAULT_CNN_CHECKPOINT.exists():
         cnn_emi_scores = predict_emi_batch(batched_imgs, batch_size=cnn_batch_size)
     else:
+        global _WARNED_ANALYTICAL_FALLBACK
+        if not _WARNED_ANALYTICAL_FALLBACK:
+            print(f"[!] WARNING: CNN checkpoint missing at {DEFAULT_CNN_CHECKPOINT}. Falling back to analytical EMI formula (emi_source=analytical_fallback)!")
+            _WARNED_ANALYTICAL_FALLBACK = True
         # Physics-informed analytical EMI fallback when trained CNN checkpoint is absent:
         # Models loop inductance radiation from critical-EM component spacing and trace length.
         cnn_emi_scores = []

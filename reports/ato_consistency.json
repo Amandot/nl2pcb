@@ -1,0 +1,390 @@
+{
+  "circuits": {
+    "buck": {
+      "topology": "buck",
+      "match": false,
+      "python_generator": {
+        "component_count": 12,
+        "component_kinds": {
+          "IC": 1,
+          "C": 5,
+          "L": 1,
+          "D": 1,
+          "R": 2,
+          "CONN": 2
+        },
+        "components": [
+          {
+            "refdes": "U1",
+            "kind": "IC",
+            "value": "BUCK_500k",
+            "footprint": "SOT-23-6"
+          },
+          {
+            "refdes": "CIN1",
+            "kind": "C",
+            "value": "10uF",
+            "footprint": "C1206"
+          },
+          {
+            "refdes": "CIN2",
+            "kind": "C",
+            "value": "100nF",
+            "footprint": "C0603"
+          },
+          {
+            "refdes": "L1",
+            "kind": "L",
+            "value": "10.0uH",
+            "footprint": "L_SMD_6x6"
+          },
+          {
+            "refdes": "CBOOT",
+            "kind": "C",
+            "value": "100nF",
+            "footprint": "C0402"
+          },
+          {
+            "refdes": "D1",
+            "kind": "D",
+            "value": "B340A",
+            "footprint": "D_SMA"
+          },
+          {
+            "refdes": "COUT1",
+            "kind": "C",
+            "value": "10.0uF",
+            "footprint": "C1206"
+          },
+          {
+            "refdes": "COUT2",
+            "kind": "C",
+            "value": "100nF",
+            "footprint": "C0603"
+          },
+          {
+            "refdes": "RFB1",
+            "kind": "R",
+            "value": "52.5k",
+            "footprint": "R0603"
+          },
+          {
+            "refdes": "RFB2",
+            "kind": "R",
+            "value": "10.0k",
+            "footprint": "R0603"
+          },
+          {
+            "refdes": "J_IN",
+            "kind": "CONN",
+            "value": "VIN_GND",
+            "footprint": "CONN_HDR_1x4"
+          },
+          {
+            "refdes": "J_OUT",
+            "kind": "CONN",
+            "value": "VOUT_GND",
+            "footprint": "CONN_HDR_1x4"
+          }
+        ],
+        "nets": [
+          "BOOT",
+          "FB",
+          "GND",
+          "SW",
+          "VIN",
+          "VOUT"
+        ]
+      },
+      "atopile": {
+        "status": "unavailable",
+        "error": "ato build timed out after 25s",
+        "component_count": 0,
+        "components": [],
+        "nets": []
+      },
+      "diff": {
+        "component_count_diff": 12,
+        "component_kinds_diff": {
+          "C": {
+            "python_generator": 5,
+            "atopile_template": 0
+          },
+          "CONN": {
+            "python_generator": 2,
+            "atopile_template": 0
+          },
+          "D": {
+            "python_generator": 1,
+            "atopile_template": 0
+          },
+          "IC": {
+            "python_generator": 1,
+            "atopile_template": 0
+          },
+          "L": {
+            "python_generator": 1,
+            "atopile_template": 0
+          },
+          "R": {
+            "python_generator": 2,
+            "atopile_template": 0
+          }
+        },
+        "nets_only_in_python": [
+          "boot",
+          "fb",
+          "gnd",
+          "sw",
+          "vin",
+          "vout"
+        ],
+        "nets_only_in_atopile": []
+      }
+    },
+    "boost": {
+      "topology": "boost",
+      "match": false,
+      "python_generator": {
+        "component_count": 11,
+        "component_kinds": {
+          "IC": 1,
+          "C": 4,
+          "L": 1,
+          "D": 1,
+          "R": 2,
+          "CONN": 2
+        },
+        "components": [
+          {
+            "refdes": "U1",
+            "kind": "IC",
+            "value": "BOOST_800k",
+            "footprint": "SOT-23-6"
+          },
+          {
+            "refdes": "CIN1",
+            "kind": "C",
+            "value": "22uF",
+            "footprint": "C1206"
+          },
+          {
+            "refdes": "CIN2",
+            "kind": "C",
+            "value": "100nF",
+            "footprint": "C0603"
+          },
+          {
+            "refdes": "L1",
+            "kind": "L",
+            "value": "4.7uH",
+            "footprint": "L_SMD_6x6"
+          },
+          {
+            "refdes": "D1",
+            "kind": "D",
+            "value": "SS34",
+            "footprint": "D_SMA"
+          },
+          {
+            "refdes": "COUT1",
+            "kind": "C",
+            "value": "10.0uF",
+            "footprint": "C1210"
+          },
+          {
+            "refdes": "COUT2",
+            "kind": "C",
+            "value": "100nF",
+            "footprint": "C0603"
+          },
+          {
+            "refdes": "RFB1",
+            "kind": "R",
+            "value": "88.36k",
+            "footprint": "R0603"
+          },
+          {
+            "refdes": "RFB2",
+            "kind": "R",
+            "value": "10.0k",
+            "footprint": "R0603"
+          },
+          {
+            "refdes": "J_IN",
+            "kind": "CONN",
+            "value": "VIN_GND",
+            "footprint": "CONN_HDR_1x4"
+          },
+          {
+            "refdes": "J_OUT",
+            "kind": "CONN",
+            "value": "VOUT_GND",
+            "footprint": "CONN_HDR_1x4"
+          }
+        ],
+        "nets": [
+          "FB",
+          "GND",
+          "SW",
+          "VIN",
+          "VOUT"
+        ]
+      },
+      "atopile": {
+        "status": "unavailable",
+        "error": "ato build timed out after 25s",
+        "component_count": 0,
+        "components": [],
+        "nets": []
+      },
+      "diff": {
+        "component_count_diff": 11,
+        "component_kinds_diff": {
+          "C": {
+            "python_generator": 4,
+            "atopile_template": 0
+          },
+          "CONN": {
+            "python_generator": 2,
+            "atopile_template": 0
+          },
+          "D": {
+            "python_generator": 1,
+            "atopile_template": 0
+          },
+          "IC": {
+            "python_generator": 1,
+            "atopile_template": 0
+          },
+          "L": {
+            "python_generator": 1,
+            "atopile_template": 0
+          },
+          "R": {
+            "python_generator": 2,
+            "atopile_template": 0
+          }
+        },
+        "nets_only_in_python": [
+          "fb",
+          "gnd",
+          "sw",
+          "vin",
+          "vout"
+        ],
+        "nets_only_in_atopile": []
+      }
+    },
+    "ldo": {
+      "topology": "ldo",
+      "match": false,
+      "python_generator": {
+        "component_count": 9,
+        "component_kinds": {
+          "IC": 1,
+          "C": 4,
+          "R": 2,
+          "CONN": 2
+        },
+        "components": [
+          {
+            "refdes": "U1",
+            "kind": "IC",
+            "value": "LDO_3.3V",
+            "footprint": "SOT-223"
+          },
+          {
+            "refdes": "CIN1",
+            "kind": "C",
+            "value": "10uF",
+            "footprint": "C0805"
+          },
+          {
+            "refdes": "CIN2",
+            "kind": "C",
+            "value": "100nF",
+            "footprint": "C0603"
+          },
+          {
+            "refdes": "COUT1",
+            "kind": "C",
+            "value": "10uF",
+            "footprint": "C0805"
+          },
+          {
+            "refdes": "COUT2",
+            "kind": "C",
+            "value": "100nF",
+            "footprint": "C0603"
+          },
+          {
+            "refdes": "R1",
+            "kind": "R",
+            "value": "1.0k",
+            "footprint": "R0603"
+          },
+          {
+            "refdes": "R2",
+            "kind": "R",
+            "value": "1.64k",
+            "footprint": "R0603"
+          },
+          {
+            "refdes": "J_IN",
+            "kind": "CONN",
+            "value": "VIN_GND",
+            "footprint": "CONN_HDR_1x4"
+          },
+          {
+            "refdes": "J_OUT",
+            "kind": "CONN",
+            "value": "VOUT_GND",
+            "footprint": "CONN_HDR_1x4"
+          }
+        ],
+        "nets": [
+          "ADJ",
+          "GND",
+          "VIN",
+          "VOUT"
+        ]
+      },
+      "atopile": {
+        "status": "unavailable",
+        "error": "ato build timed out after 25s",
+        "component_count": 0,
+        "components": [],
+        "nets": []
+      },
+      "diff": {
+        "component_count_diff": 9,
+        "component_kinds_diff": {
+          "C": {
+            "python_generator": 4,
+            "atopile_template": 0
+          },
+          "CONN": {
+            "python_generator": 2,
+            "atopile_template": 0
+          },
+          "IC": {
+            "python_generator": 1,
+            "atopile_template": 0
+          },
+          "R": {
+            "python_generator": 2,
+            "atopile_template": 0
+          }
+        },
+        "nets_only_in_python": [
+          "adj",
+          "gnd",
+          "vin",
+          "vout"
+        ],
+        "nets_only_in_atopile": []
+      }
+    }
+  }
+}
