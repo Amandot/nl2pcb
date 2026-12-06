@@ -3,12 +3,14 @@ import json
 import os
 from huggingface_hub import InferenceClient
 
-# Optional HF client; model can be configured via environment variable
+# Optional HF client; only initialized if HF_TOKEN is explicitly configured
 HF_MODEL = os.getenv("HF_MODEL", "meta-llama/Llama-3.1-8B-Instruct")
-try:
-    client = InferenceClient(model=HF_MODEL)
-except Exception:
-    client = None
+client = None
+if os.getenv("HF_TOKEN"):
+    try:
+        client = InferenceClient(model=HF_MODEL, token=os.getenv("HF_TOKEN"))
+    except Exception:
+        client = None
 
 SYSTEM_PROMPT = """You are an expert electronics engineer and NLP parser.
 Your task is to extract circuit specifications from user descriptions and output them strictly as JSON.
@@ -75,7 +77,22 @@ def regex_fallback_parse(text: str) -> dict:
                     vin = f"{all_v[0]}V"
                     vout = f"{all_v[1]}V"
             elif len(all_v) == 1:
-                vout = f"{all_v[0]}V"
+                if topo == "opamp_filter":
+                    vin = f"{all_v[0]}V"
+                    vout = f"{all_v[0]}V"
+                elif topo == "mcu_board":
+                    v_single = float(all_v[0])
+                    if v_single <= 3.6:
+                        vin = "5V"
+                        vout = f"{all_v[0]}V"
+                    else:
+                        vin = f"{all_v[0]}V"
+                        vout = "3.3V"
+                else:
+                    vout = f"{all_v[0]}V"
+            elif topo == "mcu_board":
+                vin = "5V"
+                vout = "3.3V"
 
     # Current
     current = "unknown"

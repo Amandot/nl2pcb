@@ -33,6 +33,25 @@ def _slugify(name: str) -> str:
     return slug or "project"
 
 
+def _parse_number_unit(raw: Any, default: Optional[float] = None) -> Optional[float]:
+    if raw is None:
+        return default
+    s = str(raw).lower().strip()
+    m = re.search(r"[-+]?\d*\.?\d+", s)
+    if not m:
+        return default
+    val = float(m.group(0))
+    if "ma" in s and "max" not in s:
+        val /= 1000.0
+    elif "mhz" in s:
+        val *= 1_000_000.0
+    elif "khz" in s:
+        val *= 1_000.0
+    elif "mv" in s:
+        val /= 1000.0
+    return val
+
+
 def generate_circuit_for_topology(
     topology_name: str,
     circuit_id: str,
@@ -49,24 +68,87 @@ def generate_circuit_for_topology(
     params = topo.sample_parameters(rng)
 
     if spec:
-        try:
-            if hasattr(spec, "vin") and spec.vin:
-                vin_val = float(str(spec.vin).lower().replace("v", "").strip())
-                params["vin_v"] = vin_val
-            if hasattr(spec, "vout") and spec.vout:
-                vout_val = float(str(spec.vout).lower().replace("v", "").strip())
-                params["vout_v"] = vout_val
-            if hasattr(spec, "current") and spec.current:
-                curr_val = float(str(spec.current).lower().replace("a", "").strip())
-                params["iout_a"] = curr_val
-            if hasattr(spec, "frequency") and spec.frequency:
-                f_str = str(spec.frequency).lower()
-                if "k" in f_str:
-                    params["fsw_hz"] = int(float(f_str.replace("khz", "").replace("k", "")) * 1000)
-                elif "m" in f_str:
-                    params["fsw_hz"] = int(float(f_str.replace("mhz", "").replace("m", "")) * 1000000)
-        except Exception:
-            pass
+        vin_val = _parse_number_unit(getattr(spec, "vin", None))
+        vout_val = _parse_number_unit(getattr(spec, "vout", None))
+        curr_val = _parse_number_unit(getattr(spec, "current", None))
+        freq_val = _parse_number_unit(getattr(spec, "frequency", None))
+
+        if vin_val is not None and vin_val > 0:
+            params["vin_v"] = vin_val
+        if vout_val is not None and vout_val > 0:
+            params["vout_v"] = vout_val
+        if curr_val is not None and curr_val > 0:
+            params["iout_a"] = curr_val
+        if freq_val is not None and freq_val > 0:
+            params["fsw_hz"] = int(freq_val)
+
+        # Recalculate electrical component values so they match the requested spec
+        tname = topology_name.lower()
+        if tname == "buck":
+            vin = float(params.get("vin_v", 12.0))
+            vout = float(params.get("vout_v", 5.0))
+            iout = float(params.get("iout_a", 2.0))
+            fsw = max(50_000, int(params.get("fsw_hz", 500_000)))
+            duty = min(0.95, max(0.05, vout / max(vin, 0.1)))
+            delta_il = max(0.2, 0.3 * iout)
+            l_uh = max(0.5, ((max(vin - vout, 0.2)) * duty) / (fsw * delta_il) * 1e6)
+            std_l = [1.0, 1.5, 2.2, 3.3, 4.7, 6.8, 10.0, 15.0, 22.0, 33.0, 47.0]
+            params["duty_cycle"] = round(duty, 3)
+            params["inductor_uh"] = min(std_l, key=lambda x: abs(x - l_uh))
+            delta_vout = max(0.01, 0.02 * vout)
+            cout_uf = delta_il / (8 * fsw * delta_vout) * 1e6
+            params["cout_uf"] = max(10.0, min(100.0, round(cout_uf, 0)))
+            r2_k = 10.0
+            r1_k = max(0.1, round(r2_k * (vout / 0.8 - 1.0), 2))
+            params["r1_kohm"] = r1_k
+            params["r2_kohm"] = r2_k
+        elif tname == "boost":
+            vin = float(params.get("vin_v", 5.0))
+            vout = float(params.get("vout_v", 12.0))
+            iout = float(params.get("iout_a", 1.0))
+            fsw = max(50_000, int(params.get("fsw_hz", 800_000)))
+            duty = min(0.9, max(0.1, 1.0 - (vin / max(vout, 0.1))))
+            i_in_avg = iout / max(0.1, 1.0 - duty)
+            delta_il = max(0.1, 0.3 * i_in_avg)
+            l_uh = (vin * duty) / (fsw * delta_il) * 1e6
+            std_l = [2.2, 3.3, 4.7, 6.8, 10.0, 15.0, 22.0, 33.0, 47.0]
+            params["duty_cycle"] = round(duty, 3)
+            params["inductor_uh"] = min(std_l, key=lambda x: abs(x - l_uh))
+            delta_vout = max(0.01, 0.015 * vout)
+            cout_uf = (iout * duty) / (fsw * delta_vout) * 1e6
+            params["cout_uf"] = max(10.0, min(100.0, round(cout_uf, 0)))
+            r2_k = 10.0
+            r1_k = max(0.1, round(r2_k * (vout / 1.22 - 1.0), 2))
+            params["r1_kohm"] = r1_k
+            params["r2_kohm"] = r2_k
+        elif tname == "ldo":
+            vin = float(params.get("vin_v", 5.0))
+            vout = float(params.get("vout_v", 3.3))
+            iout = float(params.get("iout_a", 0.5))
+            params["vdrop_v"] = round(max(0.0, vin - vout), 2)
+            params["power_loss_w"] = round(max(0.0, vin - vout) * iout, 2)
+            if params.get("is_adjustable") and vout > 1.25:
+                params["r1_kohm"] = 1.0
+                params["r2_kohm"] = round(1.0 * (vout / 1.25 - 1.0), 2)
+        elif tname == "opamp_filter":
+            if freq_val is not None and freq_val > 0:
+                fc = int(freq_val)
+                params["cutoff_freq_hz"] = fc
+                std_caps_nf = [0.47, 1.0, 2.2, 4.7, 10.0, 22.0, 47.0]
+                c_approx_nf = (1.0 / (2.0 * np.pi * fc * 10000.0)) * 1e9
+                c_val_nf = min(std_caps_nf, key=lambda x: abs(x - c_approx_nf))
+                r_ohm = 1.0 / (2.0 * np.pi * fc * (c_val_nf * 1e-9))
+                params["c1_nf"] = c_val_nf
+                params["c2_nf"] = c_val_nf
+                params["r1_kohm"] = round(r_ohm / 1000.0, 2)
+                params["r2_kohm"] = round(r_ohm / 1000.0, 2)
+            if vin_val is not None and vin_val > 0:
+                params["vcc_v"] = vin_val
+        elif tname == "mcu_board":
+            if vout_val is not None and vout_val > 0:
+                params["vdd_v"] = vout_val
+            if freq_val is not None and freq_val > 0:
+                params["osc_freq_hz"] = int(freq_val)
 
     return topo.build_circuit(circuit_id, params)
 

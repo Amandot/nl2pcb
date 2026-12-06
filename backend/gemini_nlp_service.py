@@ -60,7 +60,9 @@ Shape B (critical parameters are missing or ambiguous):
 
 Rules:
 - topology must be one of: buck, boost, ldo, opamp_filter, mcu_board. If unknown use Shape B.
-- vin and vout are required for Shape A. If missing, use Shape B.
+- For buck, boost, ldo: vin and vout are required for Shape A. If missing, use Shape B.
+- For opamp_filter: supply voltage (vin, default "5V" if not stated) and cutoff frequency (frequency, e.g. "10kHz") are key; set vout equal to vin if not stated.
+- For mcu_board: if USB or 5V input is mentioned, vin="5V" and vout="3.3V" (or stated VDD); if neither vin nor vout is stated, default vin="5V", vout="3.3V".
 - current is required for Shape A. If missing, default to "1A" and use Shape A.
 - frequency is optional (empty string is fine).
 - constraints and packagePreferences default to empty lists.
@@ -101,8 +103,12 @@ def _get_client():
 
     try:
         from google import genai  # type: ignore
-        _genai_client = genai.Client(api_key=api_key)
-        logger.info("GeminiNLPService: google.genai client initialised (gemini-2.0-flash).")
+        from google.genai import types as genai_types  # type: ignore
+        _genai_client = genai.Client(
+            api_key=api_key,
+            http_options=genai_types.HttpOptions(timeout=15000),
+        )
+        logger.info("GeminiNLPService: google.genai client initialised (gemini-3.5-flash-lite).")
         return _genai_client
     except ImportError:
         logger.error("google-genai package not installed. Run: pip install google-genai")
@@ -123,7 +129,7 @@ def _gemini_generate(system_prompt: str, user_text: str, model: Optional[str] = 
         return None
 
     if model is None:
-        model = os.getenv("GEMINI_MODEL", "gemini-3.6-flash")
+        model = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
 
     try:
         from google.genai import types as genai_types  # type: ignore

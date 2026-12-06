@@ -51,8 +51,10 @@ export async function POST(req: Request) {
     } = JSON.parse(bodyText);
 
     const result = streamText({
-      model: google("gemini-3.6-flash"),
+      model: google("gemini-3.5-flash-lite"),
       messages: await convertToModelMessages(messages),
+      maxRetries: 1,
+      abortSignal: AbortSignal.timeout(25000),
       tools: {
         ...frontendTools(tools ?? {}),
         parseCircuitRequirements: tool({

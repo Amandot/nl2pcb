@@ -128,7 +128,9 @@ function categorizePipelineError(
 
 export const useAppStore = create<AppState>()(
   persist(
-    (set, get) => ({
+    (set, get) => {
+      const inFlightStages = new Set<string>();
+      return ({
       activeTab: 'spec',
       setActiveTab: (tab) => set({ activeTab: tab }),
 
@@ -279,6 +281,12 @@ export const useAppStore = create<AppState>()(
         );
         if (!activeProject) return;
 
+        const lockKey = `${activeProject.id}:${stage}`;
+        if (inFlightStages.has(lockKey)) {
+          return;
+        }
+        inFlightStages.add(lockKey);
+
         // Dismiss existing error for this stage
         set((s) => ({
           pipelineErrors: s.pipelineErrors.filter((e) => e.stage !== stage),
@@ -389,6 +397,8 @@ export const useAppStore = create<AppState>()(
             suggestedFix: parsed.suggestedFix,
             retryable: true,
           });
+        } finally {
+          inFlightStages.delete(lockKey);
         }
       },
 
@@ -438,9 +448,24 @@ export const useAppStore = create<AppState>()(
           });
         }
       },
-    }),
+    });
+    },
     {
       name: 'nl2pcb-storage',
+      onRehydrateStorage: () => (state) => {
+        if (!state) return;
+        state.projects = state.projects.map((p) => {
+          const statuses = { ...p.stageStatuses };
+          let changed = false;
+          (['nlu', 'schematic', 'layout'] as PipelineStage[]).forEach((st) => {
+            if (statuses[st] === 'running') {
+              statuses[st] = 'pending';
+              changed = true;
+            }
+          });
+          return changed ? { ...p, stageStatuses: statuses } : p;
+        });
+      },
     }
   )
 );

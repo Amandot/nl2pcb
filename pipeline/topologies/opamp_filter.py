@@ -64,19 +64,19 @@ class OpAmpFilterTopology(BaseTopology):
         components = {}
         nets = {}
 
-        # 1. Operational Amplifier IC (U1: SOIC-8 standard single/dual)
-        # Pins: 1:OUT, 2:IN-, 3:IN+, 4:VEE(GND), 5:NC, 6:NC, 7:VCC, 8:NC
+        # 1. Operational Amplifier IC (U1: SOIC-8 standard single op-amp e.g. OPA340)
+        # Pins: 1:NC, 2:IN-, 3:IN+, 4:GND(V-), 5:NC, 6:OUT, 7:VCC(V+), 8:NC
         fp_ic = FOOTPRINT_LIBRARY["SOIC-8"]
         pads = fp_ic["pads"]
         pins = [
-            Pin(num="1", name="OUT", net="SIG_OUT", dx_mm=pads[0][0], dy_mm=pads[0][1], pin_type="output"),
+            Pin(num="1", name="NC1", net="", dx_mm=pads[0][0], dy_mm=pads[0][1], pin_type="passive"),
             Pin(num="2", name="IN-", net="IN_NEG", dx_mm=pads[1][0], dy_mm=pads[1][1], pin_type="sensitive"),
             Pin(num="3", name="IN+", net="IN_POS", dx_mm=pads[2][0], dy_mm=pads[2][1], pin_type="sensitive"),
             Pin(num="4", name="GND", net="GND", dx_mm=pads[3][0], dy_mm=pads[3][1], pin_type="power_in"),
-            Pin(num="5", name="NC1", net="GND", dx_mm=pads[4][0], dy_mm=pads[4][1], pin_type="passive"),
-            Pin(num="6", name="NC2", net="GND", dx_mm=pads[5][0], dy_mm=pads[5][1], pin_type="passive"),
+            Pin(num="5", name="NC2", net="", dx_mm=pads[4][0], dy_mm=pads[4][1], pin_type="passive"),
+            Pin(num="6", name="OUT", net="SIG_OUT", dx_mm=pads[5][0], dy_mm=pads[5][1], pin_type="output"),
             Pin(num="7", name="VCC", net="VCC", dx_mm=pads[6][0], dy_mm=pads[6][1], pin_type="power_in"),
-            Pin(num="8", name="NC3", net="GND", dx_mm=pads[7][0], dy_mm=pads[7][1], pin_type="passive"),
+            Pin(num="8", name="NC3", net="", dx_mm=pads[7][0], dy_mm=pads[7][1], pin_type="passive"),
         ]
         components["U1"] = Component(
             refdes="U1",

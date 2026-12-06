@@ -37,6 +37,7 @@ from backend.models import (
     NodePosition,
     PCBLayout,
     PCBComponent3D,
+    RatsnestConnection,
     OptimizationPoint,
     OptimizationMetrics,
     ConvergencePoint,
@@ -231,7 +232,7 @@ async def run_nlu_worker(job_id: str, req: JobRunRequest) -> None:
         await broadcast_job_event(job_id, "log", {"log": log_msg})
         await broadcast_job_event(job_id, "status", {"progress": 0.3, "step": "Extracting electrical specs"})
 
-        parsed = GeminiNLPService.parse(text)
+        parsed = await asyncio.to_thread(GeminiNLPService.parse, text)
         if parsed["status"] == "clarify":
             raise ValueError(
                 f"NLP parse ambiguous: {parsed['question']}"
@@ -406,6 +407,10 @@ async def run_schematic_worker(job_id: str, req: JobRunRequest) -> None:
         await broadcast_job_event(job_id, "error", {"error": str(e), "stage": "schematic"})
 
 
+# Limit concurrent CPU-heavy NSGA-II optimizations
+_LAYOUT_SEMAPHORE = asyncio.Semaphore(2)
+
+
 async def run_layout_worker(job_id: str, req: JobRunRequest) -> None:
     """Executes Layout Stage: GNN placement + NSGA-II multi-objective optimization."""
     job = JOBS[job_id]
@@ -470,8 +475,9 @@ async def run_layout_worker(job_id: str, req: JobRunRequest) -> None:
                 except Exception:
                     pass
 
-        # Execute optimization
-        raw_result = await asyncio.to_thread(optimizer.optimize, progress_callback=on_progress)
+        # Execute optimization (bounded by semaphore to prevent CPU thrashing)
+        async with _LAYOUT_SEMAPHORE:
+            raw_result = await asyncio.to_thread(optimizer.optimize, progress_callback=on_progress)
 
         if not raw_result.get("paretoFront") or raw_result.get("metrics", {}).get("bestFitness", 0) <= 0:
             raise ValueError(
@@ -482,6 +488,7 @@ async def run_layout_worker(job_id: str, req: JobRunRequest) -> None:
             width=raw_result["layout"]["width"],
             height=raw_result["layout"]["height"],
             components=[PCBComponent3D(**c) for c in raw_result["layout"]["components"]],
+            ratsnest=[RatsnestConnection(**r) for r in raw_result["layout"].get("ratsnest", [])],
             rawKicadPcb=raw_result["layout"].get("rawKicadPcb"),
         )
         pareto_front = [
@@ -495,6 +502,7 @@ async def run_layout_worker(job_id: str, req: JobRunRequest) -> None:
                     width=p["layout"]["width"],
                     height=p["layout"]["height"],
                     components=[PCBComponent3D(**c) for c in p["layout"]["components"]],
+                    ratsnest=[RatsnestConnection(**r) for r in p["layout"].get("ratsnest", [])],
                 ),
             )
             for p in raw_result["paretoFront"]
