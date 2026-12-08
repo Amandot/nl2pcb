@@ -6,15 +6,26 @@ import {
   StageStatus,
   CircuitSpec,
   SchematicGraph,
+  SchematicNode,
   OptimizationData,
+  PCBComponent3D,
 } from './types';
 import {
   spawnStageJob,
   streamJob,
   loadExample as apiLoadExample,
+  BACKEND_URL,
 } from './api/mockClient';
 
 export type WorkspaceTab = 'spec' | 'schematic' | 'pcb' | 'optimization';
+
+export interface PcbViewerState {
+  viewMode: '3d' | '2d';
+  showTraces: boolean;
+  showRatsnest: boolean;
+  showSilkscreen: boolean;
+  showEmiHeatmap: boolean;
+}
 
 export interface PipelineError {
   id: string;
@@ -34,6 +45,11 @@ interface AppState {
   setSelectedComponentId: (id: string | null) => void;
   isLogsOpen: boolean;
   setLogsOpen: (isOpen: boolean) => void;
+  pcbViewer: PcbViewerState;
+  setPcbViewer: (patch: Partial<PcbViewerState>) => void;
+  routeStatus: string;
+  setRouteStatus: (status: string) => void;
+  startAutoRoute: () => Promise<{ success: boolean; status: string; message: string }>;
 
   // Real-time Pipeline Progress & Tracking
   stageProgress: Record<PipelineStage, number>;
@@ -56,9 +72,28 @@ interface AppState {
   deleteProject: (id: string) => void;
 
   // Active Project Mutations
+  renameProject: (name: string) => void;
   setSpec: (spec: CircuitSpec) => void;
+  updateSpec: (patch: Partial<CircuitSpec>) => void;
   setSchematic: (schematic: SchematicGraph) => void;
+  updateSchematicNode: (
+    idOrLabel: string,
+    patch: Partial<Pick<SchematicNode, 'label' | 'value' | 'footprint' | 'tolerance' | 'type'>>
+  ) => { success: boolean; node?: SchematicNode; error?: string };
   setOptimization: (optimization: OptimizationData) => void;
+  updatePcbComponent: (
+    refOrId: string,
+    patch: Partial<Pick<PCBComponent3D, 'x' | 'y' | 'rotation' | 'side' | 'footprint' | 'type'>>
+  ) => { success: boolean; component?: PCBComponent3D; error?: string };
+  addPcbComponent: (
+    component: Omit<PCBComponent3D, 'id'> & { id?: string }
+  ) => { success: boolean; component?: PCBComponent3D; error?: string };
+  removePcbComponent: (refOrId: string) => { success: boolean; removedRefDes?: string; error?: string };
+  resizePcbBoard: (
+    width: number,
+    height: number
+  ) => { success: boolean; width?: number; height?: number; error?: string };
+  selectParetoCandidate: (pointId: string) => { success: boolean; pointId?: string; error?: string };
   setPipelineStage: (stage: PipelineStage) => void;
   setStageStatus: (stage: PipelineStage, status: StageStatus) => void;
   addLog: (message: string) => void;
@@ -140,6 +175,46 @@ export const useAppStore = create<AppState>()(
       isLogsOpen: false,
       setLogsOpen: (isOpen) => set({ isLogsOpen: isOpen }),
 
+      pcbViewer: {
+        viewMode: '3d',
+        showTraces: true,
+        showRatsnest: true,
+        showSilkscreen: true,
+        showEmiHeatmap: false,
+      },
+      setPcbViewer: (patch) =>
+        set((state) => ({
+          pcbViewer: { ...state.pcbViewer, ...patch },
+        })),
+
+      routeStatus: 'none',
+      setRouteStatus: (status) => set({ routeStatus: status }),
+
+      startAutoRoute: async () => {
+        const state = get();
+        const projectId = state.activeProjectId;
+        if (!projectId) {
+          return { success: false, status: 'error', message: 'No active project.' };
+        }
+        try {
+          set({ routeStatus: 'running' });
+          state.addLog(`Started backend auto-routing for project ${projectId}...`);
+          const res = await fetch(`${BACKEND_URL}/api/projects/${projectId}/route`, { method: 'POST' });
+          if (!res.ok) {
+            const text = await res.text();
+            set({ routeStatus: 'failed' });
+            state.addLog(`[ERROR] Auto-route failed: ${text || res.statusText}`);
+            return { success: false, status: 'failed', message: text || res.statusText };
+          }
+          return { success: true, status: 'running', message: 'Auto-routing started.' };
+        } catch (err: unknown) {
+          const message = err instanceof Error ? err.message : 'Backend unreachable';
+          set({ routeStatus: 'failed' });
+          state.addLog(`[ERROR] Auto-route failed: ${message}`);
+          return { success: false, status: 'failed', message };
+        }
+      },
+
       stageProgress: {
         nlu: 0,
         schematic: 0,
@@ -215,11 +290,35 @@ export const useAppStore = create<AppState>()(
         });
       },
 
+      renameProject: (name) =>
+        set((state) => ({
+          projects: state.projects.map((p) =>
+            p.id === state.activeProjectId ? { ...p, name } : p
+          ),
+        })),
+
       setSpec: (spec) =>
         set((state) => ({
           projects: state.projects.map((p) =>
             p.id === state.activeProjectId ? { ...p, spec } : p
           ),
+        })),
+
+      updateSpec: (patch) =>
+        set((state) => ({
+          projects: state.projects.map((p) => {
+            if (p.id !== state.activeProjectId) return p;
+            const currentSpec: CircuitSpec = p.spec ?? {
+              topology: 'buck',
+              vin: '',
+              vout: '',
+              current: '',
+              frequency: '',
+              constraints: [],
+              packagePreferences: [],
+            };
+            return { ...p, spec: { ...currentSpec, ...patch } };
+          }),
         })),
 
       setSchematic: (schematic) =>
@@ -229,12 +328,222 @@ export const useAppStore = create<AppState>()(
           ),
         })),
 
+      updateSchematicNode: (idOrLabel, patch) => {
+        const state = get();
+        const active = state.projects.find((p) => p.id === state.activeProjectId);
+        if (!active?.schematic) {
+          return { success: false, error: 'No schematic is currently loaded.' };
+        }
+        const target = idOrLabel.trim().toLowerCase();
+        const idx = active.schematic.nodes.findIndex(
+          (n) => n.id.toLowerCase() === target || n.label.toLowerCase() === target
+        );
+        if (idx === -1) {
+          return { success: false, error: `Schematic node '${idOrLabel}' not found.` };
+        }
+        const updatedNode: SchematicNode = { ...active.schematic.nodes[idx], ...patch };
+        const updatedNodes = [...active.schematic.nodes];
+        updatedNodes[idx] = updatedNode;
+        set((s) => ({
+          projects: s.projects.map((p) =>
+            p.id === s.activeProjectId && p.schematic
+              ? { ...p, schematic: { ...p.schematic, nodes: updatedNodes } }
+              : p
+          ),
+        }));
+        state.addLog(`Edited schematic component ${updatedNode.label} (${updatedNode.id}).`);
+        return { success: true, node: updatedNode };
+      },
+
       setOptimization: (optimization) =>
         set((state) => ({
           projects: state.projects.map((p) =>
             p.id === state.activeProjectId ? { ...p, optimization } : p
           ),
         })),
+
+      updatePcbComponent: (refOrId, patch) => {
+        const state = get();
+        const active = state.projects.find((p) => p.id === state.activeProjectId);
+        const layout = active?.optimization?.layout;
+        if (!active?.optimization || !layout) {
+          return { success: false, error: 'No PCB layout is currently loaded.' };
+        }
+        const target = refOrId.trim().toLowerCase();
+        const idx = layout.components.findIndex(
+          (c) => c.id.toLowerCase() === target || c.refDes.toLowerCase() === target
+        );
+        if (idx === -1) {
+          return { success: false, error: `PCB component '${refOrId}' not found.` };
+        }
+        const existing = layout.components[idx];
+        const nextX = patch.x !== undefined ? Math.max(0, Math.min(layout.width, patch.x)) : existing.x;
+        const nextY = patch.y !== undefined ? Math.max(0, Math.min(layout.height, patch.y)) : existing.y;
+        const nextRot = patch.rotation !== undefined ? ((patch.rotation % 360) + 360) % 360 : existing.rotation;
+        const updatedComp: PCBComponent3D = {
+          ...existing,
+          ...patch,
+          x: nextX,
+          y: nextY,
+          rotation: nextRot,
+        };
+        const updatedComponents = [...layout.components];
+        updatedComponents[idx] = updatedComp;
+        set((s) => ({
+          selectedComponentId: updatedComp.id,
+          projects: s.projects.map((p) =>
+            p.id === s.activeProjectId && p.optimization
+              ? {
+                  ...p,
+                  optimization: {
+                    ...p.optimization,
+                    layout: { ...p.optimization.layout, components: updatedComponents },
+                  },
+                }
+              : p
+          ),
+        }));
+        state.addLog(
+          `Updated PCB component ${updatedComp.refDes}: X=${updatedComp.x}mm, Y=${updatedComp.y}mm, Rot=${updatedComp.rotation}°, Side=${updatedComp.side}`
+        );
+        return { success: true, component: updatedComp };
+      },
+
+      addPcbComponent: (component) => {
+        const state = get();
+        const active = state.projects.find((p) => p.id === state.activeProjectId);
+        const layout = active?.optimization?.layout;
+        if (!active?.optimization || !layout) {
+          return { success: false, error: 'No PCB layout is currently loaded.' };
+        }
+        const duplicate = layout.components.some(
+          (c) => c.refDes.toLowerCase() === component.refDes.toLowerCase()
+        );
+        if (duplicate) {
+          return { success: false, error: `Component '${component.refDes}' already exists on the board.` };
+        }
+        const newComp: PCBComponent3D = {
+          ...component,
+          id: component.id || component.refDes,
+          x: Math.max(0, Math.min(layout.width, component.x)),
+          y: Math.max(0, Math.min(layout.height, component.y)),
+          rotation: ((component.rotation % 360) + 360) % 360,
+        };
+        set((s) => ({
+          selectedComponentId: newComp.id,
+          projects: s.projects.map((p) =>
+            p.id === s.activeProjectId && p.optimization
+              ? {
+                  ...p,
+                  optimization: {
+                    ...p.optimization,
+                    layout: {
+                      ...p.optimization.layout,
+                      components: [...p.optimization.layout.components, newComp],
+                    },
+                  },
+                }
+              : p
+          ),
+        }));
+        state.addLog(`Added PCB component ${newComp.refDes} (${newComp.footprint}) at (${newComp.x}, ${newComp.y})mm.`);
+        return { success: true, component: newComp };
+      },
+
+      removePcbComponent: (refOrId) => {
+        const state = get();
+        const active = state.projects.find((p) => p.id === state.activeProjectId);
+        const layout = active?.optimization?.layout;
+        if (!active?.optimization || !layout) {
+          return { success: false, error: 'No PCB layout is currently loaded.' };
+        }
+        const target = refOrId.trim().toLowerCase();
+        const found = layout.components.find(
+          (c) => c.id.toLowerCase() === target || c.refDes.toLowerCase() === target
+        );
+        if (!found) {
+          return { success: false, error: `PCB component '${refOrId}' not found.` };
+        }
+        set((s) => ({
+          selectedComponentId: s.selectedComponentId === found.id ? null : s.selectedComponentId,
+          projects: s.projects.map((p) =>
+            p.id === s.activeProjectId && p.optimization
+              ? {
+                  ...p,
+                  optimization: {
+                    ...p.optimization,
+                    layout: {
+                      ...p.optimization.layout,
+                      components: p.optimization.layout.components.filter((c) => c.id !== found.id),
+                      ratsnest: p.optimization.layout.ratsnest?.filter(
+                        (r) =>
+                          r.fromRefDes.toLowerCase() !== found.refDes.toLowerCase() &&
+                          r.toRefDes.toLowerCase() !== found.refDes.toLowerCase()
+                      ),
+                    },
+                  },
+                }
+              : p
+          ),
+        }));
+        state.addLog(`Removed PCB component ${found.refDes} from board.`);
+        return { success: true, removedRefDes: found.refDes };
+      },
+
+      resizePcbBoard: (width, height) => {
+        const state = get();
+        const active = state.projects.find((p) => p.id === state.activeProjectId);
+        const layout = active?.optimization?.layout;
+        if (!active?.optimization || !layout) {
+          return { success: false, error: 'No PCB layout is currently loaded.' };
+        }
+        if (width < 10 || height < 10 || width > 500 || height > 500) {
+          return { success: false, error: 'Board dimensions must be between 10mm and 500mm.' };
+        }
+        set((s) => ({
+          projects: s.projects.map((p) =>
+            p.id === s.activeProjectId && p.optimization
+              ? {
+                  ...p,
+                  optimization: {
+                    ...p.optimization,
+                    layout: { ...p.optimization.layout, width, height },
+                  },
+                }
+              : p
+          ),
+        }));
+        state.addLog(`Resized PCB board to ${width}mm × ${height}mm.`);
+        return { success: true, width, height };
+      },
+
+      selectParetoCandidate: (pointId) => {
+        const state = get();
+        const active = state.projects.find((p) => p.id === state.activeProjectId);
+        const opt = active?.optimization;
+        if (!opt || !opt.paretoFront?.length) {
+          return { success: false, error: 'No Pareto optimization candidates available.' };
+        }
+        const point = opt.paretoFront.find((pt) => pt.id === pointId);
+        if (!point) {
+          return { success: false, error: `Pareto candidate '${pointId}' not found.` };
+        }
+        set((s) => ({
+          projects: s.projects.map((p) =>
+            p.id === s.activeProjectId && p.optimization
+              ? {
+                  ...p,
+                  optimization: {
+                    ...p.optimization,
+                    layout: point.layout,
+                  },
+                }
+              : p
+          ),
+        }));
+        state.addLog(`Switched active PCB layout to Pareto candidate ${pointId}.`);
+        return { success: true, pointId };
+      },
 
       setPipelineStage: (stage) =>
         set((state) => ({

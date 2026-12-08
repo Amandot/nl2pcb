@@ -6,7 +6,9 @@ import {
   useChatRuntime,
   AssistantChatTransport,
 } from "@assistant-ui/react-ai-sdk";
+import { lastAssistantMessageIsCompleteWithToolCalls } from "ai";
 import { Thread } from "@/components/assistant-ui/thread";
+import { WorkspaceCopilotBridge } from "@/components/copilot/workspaceTools";
 import { useAppStore, PipelineError } from "@/lib/store";
 import { CircuitSpec } from "@/lib/types";
 import { AlertTriangle, RotateCcw, X, Lightbulb } from "lucide-react";
@@ -157,6 +159,7 @@ function PipelineToolSync() {
 
 export function CopilotSidepanel() {
   const runtime = useChatRuntime({
+    sendAutomaticallyWhen: lastAssistantMessageIsCompleteWithToolCalls,
     transport: new AssistantChatTransport({
       api: "/api/chat",
     }),
@@ -166,6 +169,7 @@ export function CopilotSidepanel() {
 
   return (
     <AssistantRuntimeProvider runtime={runtime}>
+      <WorkspaceCopilotBridge />
       <PipelineToolSync />
       <div className="h-full w-full flex flex-col overflow-hidden relative">
         {/* Chat-surfaced pipeline error alerts with retry states */}

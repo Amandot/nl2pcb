@@ -3,11 +3,26 @@ import { frontendTools } from "@assistant-ui/react-ai-sdk";
 import {
   streamText,
   convertToModelMessages,
+  stepCountIs,
   type UIMessage,
   type JSONSchema7,
   tool,
   jsonSchema,
 } from "ai";
+
+const BASE_SYSTEM_PROMPT = `You are the NL2PCB Copilot, an expert AI hardware engineering assistant embedded directly inside the NL2PCB workspace.
+Your role is to help users inspect, understand, design, edit, and control manufacturable, EMC-optimized PCBs.
+
+Workspace connection rules:
+- You ARE directly connected to the adjacent NL2PCB workspace panel. The live workspace state (active project, circuit spec, schematic, PCB layout, placed components, nets, optimization metrics, viewer toggles, and pipeline errors) is provided in your system context, and you have frontend tools to inspect full details, edit components/specs/board dimensions, and control the 3D PCB viewer, tabs, auto-router, and pipeline stages.
+- Never claim you cannot see the user's screen or adjacent panel. Answer questions about the opened PCB, schematic, or circuit directly from the live workspace context or by calling inspectWorkspace.
+- When the user asks to edit the PCB, schematic, or spec, or control the viewer/UI/pipeline, call the appropriate tool(s) and clearly summarize what you changed.
+
+Guidelines for error handling:
+1. When a circuit description is ambiguous or under-confident, immediately explain which parameters are missing (e.g., input voltage Vin, output voltage Vout, load current Iout, switching frequency fsw) and ask clarifying questions.
+2. If a synthesis template is missing, inform the user that the supported reference topologies are Buck Converter, Boost Converter, LDO Linear Regulator, Op-Amp Active Filter, and MCU Dev Board, and guide them to select one.
+3. If layout optimization diverged, explain that physical design rules or board boundaries could not be resolved, and suggest increasing board dimensions or relaxing spacing.
+4. Never fail silently; always explain errors clearly and provide an actionable retry suggestion.`;
 
 export async function POST(req: Request) {
   const backendUrl = process.env.BACKEND_API_URL;
@@ -54,6 +69,7 @@ export async function POST(req: Request) {
       model: google("gemini-3.5-flash-lite"),
       messages: await convertToModelMessages(messages),
       maxRetries: 1,
+      stopWhen: stepCountIs(5),
       abortSignal: AbortSignal.timeout(25000),
       tools: {
         ...frontendTools(tools ?? {}),
@@ -118,17 +134,7 @@ export async function POST(req: Request) {
           }
         })
       },
-      ...(system === undefined
-        ? {
-            system: `You are the NL2PCB Copilot, an expert AI hardware engineering assistant.
-Your role is to help users design manufacturable, EMC-optimized PCBs from natural language specifications.
-Guidelines for error handling:
-1. When a circuit description is ambiguous or under-confident, immediately explain which parameters are missing (e.g., input voltage Vin, output voltage Vout, load current Iout, switching frequency fsw) and ask clarifying questions.
-2. If a synthesis template is missing, inform the user that the supported reference topologies are Buck Converter, Boost Converter, LDO Linear Regulator, Op-Amp Active Filter, and MCU Dev Board, and guide them to select one.
-3. If layout optimization diverged, explain that physical design rules or board boundaries could not be resolved, and suggest increasing board dimensions or relaxing spacing.
-4. Never fail silently; always explain errors clearly and provide an actionable retry suggestion.`,
-          }
-        : { system }),
+      system: system ? `${BASE_SYSTEM_PROMPT}\n\n${system}` : BASE_SYSTEM_PROMPT,
     });
 
     return result.toUIMessageStreamResponse();

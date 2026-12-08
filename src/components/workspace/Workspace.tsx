@@ -634,12 +634,12 @@ function PcbView() {
   const selectedComponentId = useAppStore((state) => state.selectedComponentId);
   const setSelectedComponentId = useAppStore((state) => state.setSelectedComponentId);
   const layout = activeProject.optimization?.layout;
-  const [routeStatus, setRouteStatus] = useState<string>('none');
-  const [viewMode, setViewMode] = useState<'3d' | '2d'>('3d');
-  const [showTraces, setShowTraces] = useState(true);
-  const [showRatsnest, setShowRatsnest] = useState(true);
-  const [showSilkscreen, setShowSilkscreen] = useState(true);
-  const [showEmiHeatmap, setShowEmiHeatmap] = useState(false);
+  const pcbViewer = useAppStore((state) => state.pcbViewer);
+  const setPcbViewer = useAppStore((state) => state.setPcbViewer);
+  const routeStatus = useAppStore((state) => state.routeStatus);
+  const setRouteStatus = useAppStore((state) => state.setRouteStatus);
+  const startAutoRoute = useAppStore((state) => state.startAutoRoute);
+  const { viewMode, showTraces, showRatsnest, showSilkscreen, showEmiHeatmap } = pcbViewer;
   const projectId = activeProject.id;
 
   React.useEffect(() => {
@@ -656,16 +656,10 @@ function PcbView() {
       }
     }, 2000);
     return () => clearInterval(interval);
-  }, [projectId]);
+  }, [projectId, setRouteStatus]);
 
   const startRouting = async () => {
-    if (!projectId) return;
-    try {
-      setRouteStatus('running');
-      await fetch(`${BACKEND_URL}/api/projects/${projectId}/route`, { method: 'POST' });
-    } catch (err) {
-      console.error(err);
-    }
+    await startAutoRoute();
   };
 
   if (!layout) {
@@ -720,7 +714,7 @@ function PcbView() {
             </div>
 
             <button
-              onClick={() => setViewMode(viewMode === '3d' ? '2d' : '3d')}
+              onClick={() => setPcbViewer({ viewMode: viewMode === '3d' ? '2d' : '3d' })}
               className={`px-2.5 py-1 rounded-md text-xs font-medium border transition-colors ${
                 viewMode === '2d'
                   ? 'bg-indigo-600 text-white border-indigo-500'
@@ -731,7 +725,7 @@ function PcbView() {
             </button>
 
             <button
-              onClick={() => setShowTraces(!showTraces)}
+              onClick={() => setPcbViewer({ showTraces: !showTraces })}
               className={`px-2.5 py-1 rounded-md text-xs font-medium border transition-colors ${
                 showTraces
                   ? 'bg-amber-500/15 text-amber-300 border-amber-500/40'
@@ -742,7 +736,7 @@ function PcbView() {
             </button>
 
             <button
-              onClick={() => setShowRatsnest(!showRatsnest)}
+              onClick={() => setPcbViewer({ showRatsnest: !showRatsnest })}
               className={`px-2.5 py-1 rounded-md text-xs font-medium border transition-colors ${
                 showRatsnest
                   ? 'bg-sky-500/15 text-sky-300 border-sky-500/40'
@@ -753,7 +747,7 @@ function PcbView() {
             </button>
 
             <button
-              onClick={() => setShowSilkscreen(!showSilkscreen)}
+              onClick={() => setPcbViewer({ showSilkscreen: !showSilkscreen })}
               className={`px-2.5 py-1 rounded-md text-xs font-medium border transition-colors ${
                 showSilkscreen
                   ? 'bg-zinc-800 text-zinc-200 border-zinc-700'
@@ -764,7 +758,7 @@ function PcbView() {
             </button>
 
             <button
-              onClick={() => setShowEmiHeatmap(!showEmiHeatmap)}
+              onClick={() => setPcbViewer({ showEmiHeatmap: !showEmiHeatmap })}
               className={`flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium border transition-colors ${
                 showEmiHeatmap
                   ? 'bg-rose-500/15 text-rose-300 border-rose-500/40'
