@@ -4,7 +4,7 @@ import uuid
 import asyncio
 import sexpdata
 from typing import Dict, List
-from models import CircuitSpec, SchematicGraph, SynthesisJobStatus, Node, Edge
+from backend.models import CircuitSpec, SchematicGraph, SynthesisJobStatus, Node, Edge
 
 JOBS: Dict[str, SynthesisJobStatus] = {}
 

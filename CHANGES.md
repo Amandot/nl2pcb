@@ -110,3 +110,20 @@
 - `npx eslint src`
 - `python -m compileall -q -x ".*(\.venv|venv|__pycache__).*" backend pipeline`
 - `npm run build`
+
+## Phase 6 — Tests, CI and Final Verification
+
+### Changes
+- **Offline, GPU-free Backend Test Suite (`backend/tests/test_backend_suite.py`)**:
+  - Added 7 unit/API integration tests (compatible with both `pytest` and `unittest`) covering `/health`, `CircuitSpec` unit parsing & topology validation, `regex_fallback_parse` (`step-down`/`step-up`, missing current clarification), atomic project updates & `rawKicadPcb` invalidation, `.kicad_sch` `lib_symbols` + escaping, unknown topology synthesis rejection, `/api/examples`, and `/api/jobs/{job_id}/cancel`.
+- **Frontend Store Tests (`src/lib/__tests__/store.test.mjs`, `scripts/run-frontend-tests.mjs`, `package.json`)**:
+  - Added 4 `node --test` cases covering persist v2 `migrate` sanitization, `optimizationOptions` clamping & `seed=0` preservation, `rawKicadPcb` / `routeStatus` invalidation on PCB edits, and `hasProcessedToolCall` / `markToolCallProcessed` idempotency.
+- **CI Workflow (`.github/workflows/ci.yml`)**:
+  - Added GitHub Actions CI running `npm ci`, `npx tsc --noEmit`, `npx eslint src`, `npm test`, `npm run build`, `python -m compileall`, and `pytest backend/tests -v`.
+
+### Issue Status Summary
+- **Fixed**: `A1-A5`, `A7-A14`, `A16`, `B1-B11` (CSS/layout fixes applied; Playwright screenshot check skipped — `playwright` not installed), `C1-C3`, `C5`, `C6`, `C7`, `C8`, `D1-D12`, `E1-E7`.
+- **Manual follow-up**:
+  - Run Playwright visual verification at `1600`, `1280`, `1024`, and `768` px in an environment with Playwright installed.
+  - Run `docker compose up --build` in a Docker-enabled environment to verify full container build and health checks.
+  - Populate `.env.local` and `backend/.env` from `.env.example` / `backend/.env.example` with API keys before starting the app.

@@ -197,18 +197,18 @@ def delete_project(project_id: str) -> bool:
         # Keep at least one project available if everything was deleted
         if not _PROJECTS:
             default_id = str(uuid.uuid4())
-        now = _current_timestamp()
-        fallback = ProjectState(
-            id=default_id,
-            name="Untitled Project",
-            currentStage="nlu",
-            stageStatuses={"nlu": "pending", "schematic": "pending", "layout": "pending"},
-            logs=[],
-            createdAt=now,
-            updatedAt=now,
-        )
-        _PROJECTS[default_id] = fallback
-        _save_to_disk(fallback)
+            now = _current_timestamp()
+            fallback = ProjectState(
+                id=default_id,
+                name="Untitled Project",
+                currentStage="nlu",
+                stageStatuses={"nlu": "pending", "schematic": "pending", "layout": "pending"},
+                logs=[],
+                createdAt=now,
+                updatedAt=now,
+            )
+            _PROJECTS[default_id] = fallback
+            _save_to_disk(fallback)
 
     return True
 
