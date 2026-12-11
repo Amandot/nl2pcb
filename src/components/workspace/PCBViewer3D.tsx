@@ -10,7 +10,7 @@
  * 3D EMI near-field simulation dome.
  */
 
-import React, { useRef, useCallback, Suspense, useState, useEffect } from 'react';
+import React, { useRef, useCallback, Suspense, useState, useEffect, useMemo } from 'react';
 import { Canvas, ThreeEvent } from '@react-three/fiber';
 import { OrbitControls, Grid, Text, useGLTF, Line } from '@react-three/drei';
 import * as THREE from 'three';
@@ -484,6 +484,28 @@ function GLBModel({ url, boardW, boardH }: { url: string; boardW: number; boardH
   return <primitive object={scene} position={[-boardW / 2, 0, boardH / 2]} rotation={[-Math.PI / 2, 0, 0]} />;
 }
 
+class GLBErrorBoundary extends React.Component<
+  { onError: () => void; fallback: React.ReactNode; children: React.ReactNode },
+  { hasError: boolean }
+> {
+  constructor(props: { onError: () => void; fallback: React.ReactNode; children: React.ReactNode }) {
+    super(props);
+    this.state = { hasError: false };
+  }
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+  componentDidCatch() {
+    this.props.onError();
+  }
+  render() {
+    if (this.state.hasError) {
+      return this.props.fallback;
+    }
+    return this.props.children;
+  }
+}
+
 function RatsnestLines({
   ratsnest,
   boardW,
@@ -539,28 +561,110 @@ export default function PCBViewer3D({
   showSilkscreen = true,
   showEmiHeatmap = false,
 }: PCBViewer3DProps) {
-  const glbUrl = `${BACKEND_URL}/api/projects/${projectId}/board.glb`;
-  const [useGlb, setUseGlb] = useState(false);
+  const layoutVersion = useMemo(() => {
+    const compSig = components
+      .map((c) => `${c.refDes}:${c.x.toFixed(2)},${c.y.toFixed(2)},${c.rotation},${c.layer},${c.footprint}`)
+      .join('|');
+    let hash = 0;
+    const raw = `${boardWidthMm}x${boardHeightMm}:${compSig}`;
+    for (let i = 0; i < raw.length; i++) {
+      hash = (hash * 31 + raw.charCodeAt(i)) | 0;
+    }
+    return `${boardWidthMm}x${boardHeightMm}_${components.length}_${Math.abs(hash)}`;
+  }, [boardWidthMm, boardHeightMm, components]);
+
+  const glbUrl = `${BACKEND_URL}/api/projects/${projectId}/board.glb?v=${encodeURIComponent(layoutVersion)}`;
+  const [glbResult, setGlbResult] = useState<{
+    url: string;
+    status: 'ready' | 'unavailable';
+    message: string | null;
+  } | null>(null);
 
   useEffect(() => {
-    fetch(glbUrl)
-      .then((res) => {
-        if (res.ok) setUseGlb(true);
-        else setUseGlb(false);
+    const controller = new AbortController();
+    let active = true;
+
+    fetch(glbUrl, { signal: controller.signal })
+      .then(async (res) => {
+        if (!active) return;
+        if (res.ok) {
+          setGlbResult({ url: glbUrl, status: 'ready', message: null });
+        } else {
+          let detail = 'GLB model unavailable; using interactive 3D fallback.';
+          try {
+            const errJson = await res.json();
+            if (errJson?.detail) detail = String(errJson.detail);
+          } catch {
+            // Non-JSON error body
+          }
+          setGlbResult({ url: glbUrl, status: 'unavailable', message: detail });
+        }
       })
-      .catch(() => setUseGlb(false));
+      .catch((err: unknown) => {
+        if (!active) return;
+        if (err instanceof Error && err.name === 'AbortError') return;
+        setGlbResult({
+          url: glbUrl,
+          status: 'unavailable',
+          message: 'GLB model unavailable; using interactive 3D fallback.',
+        });
+      });
+
+    return () => {
+      active = false;
+      controller.abort();
+    };
   }, [glbUrl]);
+
+  const glbStatus: 'checking' | 'ready' | 'unavailable' =
+    glbResult?.url === glbUrl ? glbResult.status : 'checking';
+  const glbMessage = glbResult?.url === glbUrl ? glbResult.message : null;
+  const useGlb = glbStatus === 'ready';
 
   const cameraPos: [number, number, number] =
     viewMode === '2d'
       ? [0, Math.max(boardWidthMm, boardHeightMm) * 1.15, 0.01]
       : [boardWidthMm * 0.65, boardHeightMm * 0.85, boardHeightMm * 0.85];
 
+  const interactiveFallback = (
+    <>
+      <BoardMesh width={boardWidthMm} height={boardHeightMm} showSilkscreen={showSilkscreen} />
+      {showTraces && (
+        <CopperTraces components={components} ratsnest={ratsnest} boardW={boardWidthMm} boardH={boardHeightMm} />
+      )}
+      {showEmiHeatmap && (
+        <EmiNearFieldOverlay components={components} boardW={boardWidthMm} boardH={boardHeightMm} />
+      )}
+      {components.map((comp) => (
+        <ComponentMesh
+          key={comp.id}
+          comp={comp}
+          isSelected={selectedId === comp.id}
+          boardW={boardWidthMm}
+          boardH={boardHeightMm}
+          showSilkscreen={showSilkscreen}
+          onClick={onSelect}
+        />
+      ))}
+      {showRatsnest && (
+        <RatsnestLines ratsnest={ratsnest} boardW={boardWidthMm} boardH={boardHeightMm} />
+      )}
+    </>
+  );
+
   return (
     <div className="relative w-full h-full">
       {ratsnest.length > 0 && !useGlb && showRatsnest && (
         <div className="absolute top-2 left-2 z-10 px-2 py-1 bg-black/60 rounded text-[10px] text-zinc-300 font-mono border border-zinc-800">
           Ratsnest ({ratsnest.length} nets)
+        </div>
+      )}
+      {glbStatus === 'unavailable' && glbMessage && (
+        <div
+          className="absolute top-2 right-2 z-10 max-w-xs px-2.5 py-1 bg-black/70 rounded text-[10px] text-amber-300/90 font-mono border border-amber-500/30 truncate"
+          title={glbMessage}
+        >
+          Interactive 3D Fallback
         </div>
       )}
       <Canvas
@@ -597,33 +701,23 @@ export default function PCBViewer3D({
           position={[0, -0.45, 0]}
         />
 
-        <Suspense fallback={null}>
+        <Suspense fallback={interactiveFallback}>
           {useGlb ? (
-            <GLBModel url={glbUrl} boardW={boardWidthMm} boardH={boardHeightMm} />
+            <GLBErrorBoundary
+              key={glbUrl}
+              fallback={interactiveFallback}
+              onError={() => {
+                setGlbResult({
+                  url: glbUrl,
+                  status: 'unavailable',
+                  message: '3D GLB failed to load; using interactive 3D fallback.',
+                });
+              }}
+            >
+              <GLBModel url={glbUrl} boardW={boardWidthMm} boardH={boardHeightMm} />
+            </GLBErrorBoundary>
           ) : (
-            <>
-              <BoardMesh width={boardWidthMm} height={boardHeightMm} showSilkscreen={showSilkscreen} />
-              {showTraces && (
-                <CopperTraces components={components} ratsnest={ratsnest} boardW={boardWidthMm} boardH={boardHeightMm} />
-              )}
-              {showEmiHeatmap && (
-                <EmiNearFieldOverlay components={components} boardW={boardWidthMm} boardH={boardHeightMm} />
-              )}
-              {components.map((comp) => (
-                <ComponentMesh
-                  key={comp.id}
-                  comp={comp}
-                  isSelected={selectedId === comp.id}
-                  boardW={boardWidthMm}
-                  boardH={boardHeightMm}
-                  showSilkscreen={showSilkscreen}
-                  onClick={onSelect}
-                />
-              ))}
-              {showRatsnest && (
-                <RatsnestLines ratsnest={ratsnest} boardW={boardWidthMm} boardH={boardHeightMm} />
-              )}
-            </>
+            interactiveFallback
           )}
         </Suspense>
 

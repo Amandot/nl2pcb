@@ -1382,6 +1382,12 @@ function OptimizationDashboard() {
 export function Workspace() {
   const activeTab = useAppStore((state) => state.activeTab);
   const setActiveTab = useAppStore((state) => state.setActiveTab);
+  const activeProjectId = useAppStore((state) => state.activeProjectId);
+  const syncActiveProjectFromBackend = useAppStore((state) => state.syncActiveProjectFromBackend);
+
+  React.useEffect(() => {
+    void syncActiveProjectFromBackend();
+  }, [activeProjectId, syncActiveProjectFromBackend]);
 
   const tabs: { id: WorkspaceTab; label: string; icon: React.ReactNode }[] = [
     { id: 'spec', label: 'Spec View', icon: <FileText className="w-4 h-4" /> },

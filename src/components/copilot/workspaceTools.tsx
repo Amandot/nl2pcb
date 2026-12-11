@@ -391,7 +391,18 @@ const updateCircuitSpecTool: AssistantToolProps<
     const active = useAppStore
       .getState()
       .projects.find((p) => p.id === useAppStore.getState().activeProjectId);
-    return { success: true, projectName: active?.name, spec: active?.spec };
+    const supportedTopologies = ["buck", "boost", "ldo", "opamp_filter", "mcu_board"];
+    const topo = active?.spec?.topology?.toLowerCase();
+    const warning =
+      topo && !supportedTopologies.includes(topo)
+        ? `Topology '${active?.spec?.topology}' is not one of the 5 automated synthesis templates (${supportedTopologies.join(", ")}). Automated schematic/layout synthesis will not generate custom peripherals for it.`
+        : undefined;
+    return {
+      success: true,
+      projectName: active?.name,
+      spec: active?.spec,
+      ...(warning ? { warning } : {}),
+    };
   },
 };
 
@@ -468,13 +479,20 @@ const runPipelineStageTool: AssistantToolProps<
     } else {
       await store.runStage(stage);
     }
-    const active = useAppStore
-      .getState()
-      .projects.find((p) => p.id === useAppStore.getState().activeProjectId);
+    const afterState = useAppStore.getState();
+    const active = afterState.projects.find(
+      (p) => p.id === afterState.activeProjectId
+    );
+    const layout = active?.optimization?.layout;
     return {
-      success: true,
+      success: afterState.pipelineErrors.length === 0,
       stage,
       stageStatuses: active?.stageStatuses,
+      spec: active?.spec,
+      boardDimensions: layout ? `${layout.width}mm x ${layout.height}mm` : null,
+      componentCount: layout?.components.length ?? 0,
+      placedRefDes: layout?.components.map((c) => c.refDes) ?? [],
+      pipelineErrors: afterState.pipelineErrors,
     };
   },
 };

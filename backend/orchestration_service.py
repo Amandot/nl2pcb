@@ -216,28 +216,41 @@ async def run_nlu_worker(job_id: str, req: JobRunRequest) -> None:
     job.step = "Parsing Prompt"
 
     try:
-        # Determine prompt text
+        # Determine prompt text or preserve existing CircuitSpec
         text = req.text
-        if not text and req.project_id:
+        existing_spec = req.spec
+        if not existing_spec and req.project_id:
             project = projects_service.get_project(req.project_id)
-            if project and project.logs:
-                for l in reversed(project.logs):
-                    if "user:" in l.lower() or "prompt:" in l.lower():
-                        text = l.split(":", 1)[1].strip()
-                        break
-        if not text:
-            text = "Design a 12V to 5V 2A synchronous buck converter switching at 500kHz"
+            if project:
+                if project.spec:
+                    existing_spec = project.spec
+                if not text and project.logs:
+                    for l in reversed(project.logs):
+                        if "user:" in l.lower() or "prompt:" in l.lower():
+                            text = l.split(":", 1)[1].strip()
+                            break
 
-        log_msg = job.add_log(f"[INFO] Initializing Natural Language Understanding for prompt: '{text}'")
-        await broadcast_job_event(job_id, "log", {"log": log_msg})
-        await broadcast_job_event(job_id, "status", {"progress": 0.3, "step": "Extracting electrical specs"})
-
-        parsed = await asyncio.to_thread(GeminiNLPService.parse, text)
-        if parsed["status"] == "clarify":
-            raise ValueError(
-                f"NLP parse ambiguous: {parsed['question']}"
+        if not text and existing_spec:
+            spec = existing_spec
+            log_msg = job.add_log(
+                f"[INFO] Preserving existing specification: Topology={spec.topology.upper()} | Vin={spec.vin} | Vout={spec.vout} | Iout={spec.current}"
             )
-        spec = APICircuitSpec(**parsed["spec"])
+            await broadcast_job_event(job_id, "log", {"log": log_msg})
+        elif not text:
+            raise ValueError(
+                "NLP parse ambiguous: No circuit description or specification provided. Please specify topology, Vin, Vout, and load current."
+            )
+        else:
+            log_msg = job.add_log(f"[INFO] Initializing Natural Language Understanding for prompt: '{text}'")
+            await broadcast_job_event(job_id, "log", {"log": log_msg})
+            await broadcast_job_event(job_id, "status", {"progress": 0.3, "step": "Extracting electrical specs"})
+
+            parsed = await asyncio.to_thread(GeminiNLPService.parse, text)
+            if parsed["status"] == "clarify":
+                raise ValueError(
+                    f"NLP parse ambiguous: {parsed['question']}"
+                )
+            spec = APICircuitSpec(**parsed["spec"])
 
         job.progress = 0.8
         log_msg = job.add_log(f"[INFO] Successfully parsed spec: Topology={spec.topology.upper()} | Vin={spec.vin} | Vout={spec.vout} | Iout={spec.current}")

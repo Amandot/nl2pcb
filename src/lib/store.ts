@@ -14,8 +14,31 @@ import {
   spawnStageJob,
   streamJob,
   loadExample as apiLoadExample,
+  updateProject as apiUpdateProject,
+  createProject as apiCreateProject,
+  deleteProject as apiDeleteProject,
+  getProject as apiGetProject,
   BACKEND_URL,
 } from './api/mockClient';
+
+function syncProjectToBackend(project: ProjectState | undefined, updates: Partial<ProjectState>) {
+  if (!project) return;
+  void (async () => {
+    try {
+      await apiUpdateProject(project.id, updates);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : '';
+      if (msg.toLowerCase().includes('not found') || msg.includes('404')) {
+        try {
+          await apiCreateProject(project.name, project.id);
+          await apiUpdateProject(project.id, updates);
+        } catch {
+          // Backend unreachable or offline
+        }
+      }
+    }
+  })();
+}
 
 export type WorkspaceTab = 'spec' | 'schematic' | 'pcb' | 'optimization';
 
@@ -99,9 +122,14 @@ interface AppState {
   addLog: (message: string) => void;
 
   // Real Backend Execution & Loading
-  runStage: (stage: PipelineStage) => Promise<void>;
-  runAllStages: () => Promise<void>;
+  runStage: (stage: PipelineStage, targetProjectId?: string) => Promise<void>;
+  runAllStages: (targetProjectId?: string) => Promise<void>;
   loadExampleProject: (exampleId: string) => Promise<void>;
+  syncActiveProjectFromBackend: () => Promise<void>;
+
+  // Idempotent chat tool tracking (session-level)
+  hasProcessedToolCall: (toolCallId: string) => boolean;
+  markToolCallProcessed: (toolCallId: string) => void;
 }
 
 const createEmptyProject = (id: string, name: string): ProjectState => ({
@@ -165,6 +193,7 @@ export const useAppStore = create<AppState>()(
   persist(
     (set, get) => {
       const inFlightStages = new Set<string>();
+      const processedToolCalls = new Set<string>();
       return ({
       activeTab: 'spec',
       setActiveTab: (tab) => set({ activeTab: tab }),
@@ -265,11 +294,12 @@ export const useAppStore = create<AppState>()(
           stageProgress: { nlu: 0, schematic: 0, layout: 0 },
           stageStep: { nlu: 'Ready', schematic: 'Ready', layout: 'Ready' },
         }));
+        void apiCreateProject(name, id).catch(() => {});
         return id;
       },
 
       setActiveProject: (id: string) => {
-        set({ activeProjectId: id, pipelineErrors: [] });
+        set({ activeProjectId: id, pipelineErrors: [], routeStatus: 'none' });
       },
 
       deleteProject: (id: string) => {
@@ -288,23 +318,30 @@ export const useAppStore = create<AppState>()(
             pipelineErrors: [],
           };
         });
+        void apiDeleteProject(id).catch(() => {});
       },
 
-      renameProject: (name) =>
+      renameProject: (name) => {
         set((state) => ({
           projects: state.projects.map((p) =>
             p.id === state.activeProjectId ? { ...p, name } : p
           ),
-        })),
+        }));
+        const active = get().projects.find((p) => p.id === get().activeProjectId);
+        syncProjectToBackend(active, { name });
+      },
 
-      setSpec: (spec) =>
+      setSpec: (spec) => {
         set((state) => ({
           projects: state.projects.map((p) =>
             p.id === state.activeProjectId ? { ...p, spec } : p
           ),
-        })),
+        }));
+        const active = get().projects.find((p) => p.id === get().activeProjectId);
+        syncProjectToBackend(active, { spec });
+      },
 
-      updateSpec: (patch) =>
+      updateSpec: (patch) => {
         set((state) => ({
           projects: state.projects.map((p) => {
             if (p.id !== state.activeProjectId) return p;
@@ -319,14 +356,22 @@ export const useAppStore = create<AppState>()(
             };
             return { ...p, spec: { ...currentSpec, ...patch } };
           }),
-        })),
+        }));
+        const active = get().projects.find((p) => p.id === get().activeProjectId);
+        if (active?.spec) {
+          syncProjectToBackend(active, { spec: active.spec });
+        }
+      },
 
-      setSchematic: (schematic) =>
+      setSchematic: (schematic) => {
         set((state) => ({
           projects: state.projects.map((p) =>
             p.id === state.activeProjectId ? { ...p, schematic } : p
           ),
-        })),
+        }));
+        const active = get().projects.find((p) => p.id === get().activeProjectId);
+        syncProjectToBackend(active, { schematic });
+      },
 
       updateSchematicNode: (idOrLabel, patch) => {
         const state = get();
@@ -352,15 +397,23 @@ export const useAppStore = create<AppState>()(
           ),
         }));
         state.addLog(`Edited schematic component ${updatedNode.label} (${updatedNode.id}).`);
+        const updatedProject = get().projects.find((p) => p.id === get().activeProjectId);
+        if (updatedProject?.schematic) {
+          syncProjectToBackend(updatedProject, { schematic: updatedProject.schematic });
+        }
         return { success: true, node: updatedNode };
       },
 
-      setOptimization: (optimization) =>
+      setOptimization: (optimization) => {
         set((state) => ({
+          routeStatus: 'none',
           projects: state.projects.map((p) =>
             p.id === state.activeProjectId ? { ...p, optimization } : p
           ),
-        })),
+        }));
+        const active = get().projects.find((p) => p.id === get().activeProjectId);
+        syncProjectToBackend(active, { optimization });
+      },
 
       updatePcbComponent: (refOrId, patch) => {
         const state = get();
@@ -391,13 +444,14 @@ export const useAppStore = create<AppState>()(
         updatedComponents[idx] = updatedComp;
         set((s) => ({
           selectedComponentId: updatedComp.id,
+          routeStatus: 'none',
           projects: s.projects.map((p) =>
             p.id === s.activeProjectId && p.optimization
               ? {
                   ...p,
                   optimization: {
                     ...p.optimization,
-                    layout: { ...p.optimization.layout, components: updatedComponents },
+                    layout: { ...p.optimization.layout, components: updatedComponents, rawKicadPcb: undefined },
                   },
                 }
               : p
@@ -406,6 +460,10 @@ export const useAppStore = create<AppState>()(
         state.addLog(
           `Updated PCB component ${updatedComp.refDes}: X=${updatedComp.x}mm, Y=${updatedComp.y}mm, Rot=${updatedComp.rotation}°, Side=${updatedComp.side}`
         );
+        const updatedProject = get().projects.find((p) => p.id === get().activeProjectId);
+        if (updatedProject?.optimization) {
+          syncProjectToBackend(updatedProject, { optimization: updatedProject.optimization });
+        }
         return { success: true, component: updatedComp };
       },
 
@@ -431,6 +489,7 @@ export const useAppStore = create<AppState>()(
         };
         set((s) => ({
           selectedComponentId: newComp.id,
+          routeStatus: 'none',
           projects: s.projects.map((p) =>
             p.id === s.activeProjectId && p.optimization
               ? {
@@ -440,6 +499,7 @@ export const useAppStore = create<AppState>()(
                     layout: {
                       ...p.optimization.layout,
                       components: [...p.optimization.layout.components, newComp],
+                      rawKicadPcb: undefined,
                     },
                   },
                 }
@@ -447,6 +507,10 @@ export const useAppStore = create<AppState>()(
           ),
         }));
         state.addLog(`Added PCB component ${newComp.refDes} (${newComp.footprint}) at (${newComp.x}, ${newComp.y})mm.`);
+        const updatedProject = get().projects.find((p) => p.id === get().activeProjectId);
+        if (updatedProject?.optimization) {
+          syncProjectToBackend(updatedProject, { optimization: updatedProject.optimization });
+        }
         return { success: true, component: newComp };
       },
 
@@ -466,6 +530,7 @@ export const useAppStore = create<AppState>()(
         }
         set((s) => ({
           selectedComponentId: s.selectedComponentId === found.id ? null : s.selectedComponentId,
+          routeStatus: 'none',
           projects: s.projects.map((p) =>
             p.id === s.activeProjectId && p.optimization
               ? {
@@ -480,6 +545,7 @@ export const useAppStore = create<AppState>()(
                           r.fromRefDes.toLowerCase() !== found.refDes.toLowerCase() &&
                           r.toRefDes.toLowerCase() !== found.refDes.toLowerCase()
                       ),
+                      rawKicadPcb: undefined,
                     },
                   },
                 }
@@ -487,6 +553,10 @@ export const useAppStore = create<AppState>()(
           ),
         }));
         state.addLog(`Removed PCB component ${found.refDes} from board.`);
+        const updatedProject = get().projects.find((p) => p.id === get().activeProjectId);
+        if (updatedProject?.optimization) {
+          syncProjectToBackend(updatedProject, { optimization: updatedProject.optimization });
+        }
         return { success: true, removedRefDes: found.refDes };
       },
 
@@ -501,19 +571,24 @@ export const useAppStore = create<AppState>()(
           return { success: false, error: 'Board dimensions must be between 10mm and 500mm.' };
         }
         set((s) => ({
+          routeStatus: 'none',
           projects: s.projects.map((p) =>
             p.id === s.activeProjectId && p.optimization
               ? {
                   ...p,
                   optimization: {
                     ...p.optimization,
-                    layout: { ...p.optimization.layout, width, height },
+                    layout: { ...p.optimization.layout, width, height, rawKicadPcb: undefined },
                   },
                 }
               : p
           ),
         }));
         state.addLog(`Resized PCB board to ${width}mm × ${height}mm.`);
+        const updatedProject = get().projects.find((p) => p.id === get().activeProjectId);
+        if (updatedProject?.optimization) {
+          syncProjectToBackend(updatedProject, { optimization: updatedProject.optimization });
+        }
         return { success: true, width, height };
       },
 
@@ -529,19 +604,24 @@ export const useAppStore = create<AppState>()(
           return { success: false, error: `Pareto candidate '${pointId}' not found.` };
         }
         set((s) => ({
+          routeStatus: 'none',
           projects: s.projects.map((p) =>
             p.id === s.activeProjectId && p.optimization
               ? {
                   ...p,
                   optimization: {
                     ...p.optimization,
-                    layout: point.layout,
+                    layout: { ...point.layout, rawKicadPcb: undefined },
                   },
                 }
               : p
           ),
         }));
         state.addLog(`Switched active PCB layout to Pareto candidate ${pointId}.`);
+        const updatedProject = get().projects.find((p) => p.id === get().activeProjectId);
+        if (updatedProject?.optimization) {
+          syncProjectToBackend(updatedProject, { optimization: updatedProject.optimization });
+        }
         return { success: true, pointId };
       },
 
@@ -583,33 +663,41 @@ export const useAppStore = create<AppState>()(
       // Real Job Execution with WebSocket Streaming & Fallback Polling
       // =====================================================================
 
-      runStage: async (stage: PipelineStage) => {
+      runStage: async (stage: PipelineStage, targetProjectId?: string) => {
         const state = get();
-        const activeProject = state.projects.find(
-          (p) => p.id === state.activeProjectId
-        );
-        if (!activeProject) return;
+        const projectId = targetProjectId ?? state.activeProjectId;
+        const targetProject = state.projects.find((p) => p.id === projectId);
+        if (!targetProject || !projectId) return;
 
-        const lockKey = `${activeProject.id}:${stage}`;
+        const lockKey = `${projectId}:${stage}`;
         if (inFlightStages.has(lockKey)) {
           return;
         }
         inFlightStages.add(lockKey);
+
+        const updateTargetProject = (updater: (p: ProjectState) => ProjectState) => {
+          set((s) => ({
+            projects: s.projects.map((p) => (p.id === projectId ? updater(p) : p)),
+          }));
+        };
 
         // Dismiss existing error for this stage
         set((s) => ({
           pipelineErrors: s.pipelineErrors.filter((e) => e.stage !== stage),
         }));
 
-        state.setStageStatus(stage, 'running');
-        state.setPipelineStage(stage);
+        updateTargetProject((p) => ({
+          ...p,
+          currentStage: stage,
+          stageStatuses: { ...p.stageStatuses, [stage]: 'running' },
+          logs: [...p.logs, `[${new Date().toISOString()}] Dispatched ${stage.toUpperCase()} job to backend.`],
+        }));
         state.setStageProgress(stage, 0.05, 'Starting worker...');
-        state.addLog(`Dispatched ${stage.toUpperCase()} job to backend.`);
 
         try {
           const jobResponse = await spawnStageJob(stage, {
-            project_id: activeProject.id,
-            spec: activeProject.spec || undefined,
+            project_id: projectId,
+            spec: targetProject.spec || undefined,
             generations: 8,
             pop_size: 12,
             seed: 42,
@@ -620,102 +708,138 @@ export const useAppStore = create<AppState>()(
           await new Promise<void>((resolve, reject) => {
             const cleanup = streamJob(jobId, {
               onStatus: ({ progress, step }) => {
-                get().setStageProgress(stage, progress, step);
+                if (get().activeProjectId === projectId) {
+                  get().setStageProgress(stage, progress, step);
+                }
               },
               onLog: (log) => {
-                get().addLog(log);
+                updateTargetProject((p) => ({
+                  ...p,
+                  logs: [...p.logs, `[${new Date().toISOString()}] ${log}`],
+                }));
               },
               onConvergence: (point) => {
-                // Update live convergence for optimization
-                set((s) => ({
-                  projects: s.projects.map((p) => {
-                    if (p.id !== s.activeProjectId || !p.optimization) return p;
-                    return {
-                      ...p,
-                      optimization: {
-                        ...p.optimization,
-                        convergence: [...p.optimization.convergence, point],
-                      },
-                    };
-                  }),
-                }));
+                updateTargetProject((p) =>
+                  p.optimization
+                    ? {
+                        ...p,
+                        optimization: {
+                          ...p.optimization,
+                          convergence: [...p.optimization.convergence, point],
+                        },
+                      }
+                    : p
+                );
               },
               onParetoFront: (points) => {
-                set((s) => ({
-                  projects: s.projects.map((p) => {
-                    if (p.id !== s.activeProjectId || !p.optimization) return p;
-                    return {
-                      ...p,
-                      optimization: {
-                        ...p.optimization,
-                        paretoFront: points,
-                      },
-                    };
-                  }),
-                }));
+                updateTargetProject((p) =>
+                  p.optimization
+                    ? {
+                        ...p,
+                        optimization: {
+                          ...p.optimization,
+                          paretoFront: points,
+                        },
+                      }
+                    : p
+                );
               },
               onComplete: (result) => {
                 cleanup();
                 const curState = get();
-                curState.setStageStatus(stage, 'done');
-                curState.setStageProgress(stage, 1.0, 'Complete');
-
-                if (stage === 'nlu' && result && 'spec' in result && result.spec) {
-                  curState.setSpec(result.spec);
-                  curState.setActiveTab('spec');
-                } else if (stage === 'schematic' && result && 'graph' in result && result.graph) {
-                  curState.setSchematic(result.graph);
-                  curState.setActiveTab('schematic');
-                } else if (stage === 'layout' && result && 'layout' in result) {
-                  curState.setOptimization(result);
-                  curState.setActiveTab('optimization');
+                const isStillActive = curState.activeProjectId === projectId;
+                if (isStillActive) {
+                  curState.setStageProgress(stage, 1.0, 'Complete');
                 }
 
-                curState.addLog(`${stage.toUpperCase()} stage completed successfully.`);
+                updateTargetProject((p) => {
+                  let next = {
+                    ...p,
+                    stageStatuses: { ...p.stageStatuses, [stage]: 'done' as StageStatus },
+                    logs: [...p.logs, `[${new Date().toISOString()}] ${stage.toUpperCase()} stage completed successfully.`],
+                  };
+                  if (stage === 'nlu' && result && 'spec' in result && result.spec) {
+                    next = { ...next, spec: result.spec };
+                  } else if (stage === 'schematic' && result && 'graph' in result && result.graph) {
+                    next = { ...next, schematic: result.graph };
+                  } else if (stage === 'layout' && result && 'layout' in result) {
+                    next = { ...next, optimization: result };
+                  }
+                  return next;
+                });
+
+                if (isStillActive) {
+                  if (stage === 'nlu' && result && 'spec' in result && result.spec) {
+                    curState.setActiveTab('spec');
+                  } else if (stage === 'schematic' && result && 'graph' in result && result.graph) {
+                    curState.setActiveTab('schematic');
+                  } else if (stage === 'layout' && result && 'layout' in result) {
+                    set({ routeStatus: 'none' });
+                    curState.setActiveTab('optimization');
+                  }
+                }
                 resolve();
               },
               onError: (errMessage) => {
                 cleanup();
                 const curState = get();
-                curState.setStageStatus(stage, 'error');
-                curState.setStageProgress(stage, 0, 'Failed');
-
-                const parsed = categorizePipelineError(stage, errMessage);
-                curState.addPipelineError({
-                  stage,
-                  title: parsed.title,
-                  message: parsed.message,
-                  suggestedFix: parsed.suggestedFix,
-                  retryable: true,
-                });
-
-                curState.addLog(`[ERROR] ${stage.toUpperCase()} failed: ${errMessage}`);
+                updateTargetProject((p) => ({
+                  ...p,
+                  stageStatuses: { ...p.stageStatuses, [stage]: 'error' as StageStatus },
+                  logs: [...p.logs, `[${new Date().toISOString()}] [ERROR] ${stage.toUpperCase()} failed: ${errMessage}`],
+                }));
+                if (curState.activeProjectId === projectId) {
+                  curState.setStageProgress(stage, 0, 'Failed');
+                  const parsed = categorizePipelineError(stage, errMessage);
+                  curState.addPipelineError({
+                    stage,
+                    title: parsed.title,
+                    message: parsed.message,
+                    suggestedFix: parsed.suggestedFix,
+                    retryable: true,
+                  });
+                }
                 reject(new Error(errMessage));
               },
             });
           });
         } catch (err: unknown) {
           const curState = get();
-          curState.setStageStatus(stage, 'error');
-          const msg = err instanceof Error ? err.message : 'Connection error';
-          const parsed = categorizePipelineError(stage, msg);
-          curState.addPipelineError({
-            stage,
-            title: parsed.title,
-            message: parsed.message,
-            suggestedFix: parsed.suggestedFix,
-            retryable: true,
-          });
+          updateTargetProject((p) => ({
+            ...p,
+            stageStatuses: { ...p.stageStatuses, [stage]: 'error' as StageStatus },
+          }));
+          if (curState.activeProjectId === projectId) {
+            const msg = err instanceof Error ? err.message : 'Connection error';
+            const parsed = categorizePipelineError(stage, msg);
+            curState.addPipelineError({
+              stage,
+              title: parsed.title,
+              message: parsed.message,
+              suggestedFix: parsed.suggestedFix,
+              retryable: true,
+            });
+          }
         } finally {
           inFlightStages.delete(lockKey);
         }
       },
 
-      runAllStages: async () => {
-        const stages: PipelineStage[] = ['nlu', 'schematic', 'layout'];
+      runAllStages: async (targetProjectId?: string) => {
+        const state = get();
+        const projectId = targetProjectId ?? state.activeProjectId ?? undefined;
+        const activeProject = state.projects.find((p) => p.id === projectId);
+        const hasConfiguredSpec = Boolean(
+          activeProject?.spec &&
+            activeProject.spec.topology &&
+            activeProject.stageStatuses.nlu === 'done'
+        );
+        const stages: PipelineStage[] = hasConfiguredSpec
+          ? ['schematic', 'layout']
+          : ['nlu', 'schematic', 'layout'];
         for (const stage of stages) {
           try {
-            await get().runStage(stage);
+            await get().runStage(stage, projectId);
           } catch {
             // Stop pipeline on error
             break;
@@ -735,6 +859,7 @@ export const useAppStore = create<AppState>()(
           const loadedProject = await apiLoadExample(exampleId, activeId || undefined);
 
           set((s) => ({
+            routeStatus: 'none',
             projects: s.projects.map((p) =>
               p.id === loadedProject.id ? loadedProject : p
             ),
@@ -756,6 +881,39 @@ export const useAppStore = create<AppState>()(
             retryable: true,
           });
         }
+      },
+
+      syncActiveProjectFromBackend: async () => {
+        const state = get();
+        const activeId = state.activeProjectId;
+        if (!activeId) return;
+        try {
+          const remote = await apiGetProject(activeId);
+          set((s) => ({
+            projects: s.projects.map((p) => (p.id === activeId ? { ...p, ...remote } : p)),
+          }));
+        } catch (err: unknown) {
+          const msg = err instanceof Error ? err.message : '';
+          if (msg.toLowerCase().includes('not found') || msg.includes('404')) {
+            const local = get().projects.find((p) => p.id === activeId);
+            if (local) {
+              syncProjectToBackend(local, {
+                name: local.name,
+                spec: local.spec ?? undefined,
+                schematic: local.schematic ?? undefined,
+                optimization: local.optimization ?? undefined,
+                currentStage: local.currentStage,
+                stageStatuses: local.stageStatuses,
+                logs: local.logs,
+              });
+            }
+          }
+        }
+      },
+
+      hasProcessedToolCall: (toolCallId: string) => processedToolCalls.has(toolCallId),
+      markToolCallProcessed: (toolCallId: string) => {
+        processedToolCalls.add(toolCallId);
       },
     });
     },

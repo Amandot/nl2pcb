@@ -43,8 +43,9 @@ builds:
         template = "ldo.ato"
         template_class = "LDO"
     else:
-        template = "buck.ato"
-        template_class = "BuckConverter"
+        raise ValueError(
+            f"Synthesis template missing: No .ato template available for topology '{spec.topology}'. Supported .ato templates: buck, boost, ldo."
+        )
         
     main_ato_content = f"""import {template_class} from "../../templates/{template}"
 

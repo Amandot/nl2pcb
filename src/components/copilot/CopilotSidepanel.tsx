@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useRef } from "react";
+import React, { useEffect } from "react";
 import { AssistantRuntimeProvider, useAuiState } from "@assistant-ui/react";
 import {
   useChatRuntime,
@@ -107,9 +107,10 @@ function PipelineErrorCard({ error }: { error: PipelineError }) {
 
 function PipelineToolSync() {
   const messages = useAuiState((s) => s.thread.messages);
-  const processedToolCallsRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
+    const store = useAppStore.getState();
+
     for (const msg of messages) {
       if (msg.role !== "assistant" || !Array.isArray(msg.content)) continue;
 
@@ -118,21 +119,39 @@ function PipelineToolSync() {
           continue;
         }
         const toolCallId = part.toolCallId;
-        if (!toolCallId || processedToolCallsRef.current.has(toolCallId)) {
+        if (!toolCallId || store.hasProcessedToolCall(toolCallId)) {
           continue;
         }
 
         const result = part.result as
-          | { success?: boolean; spec?: CircuitSpec }
+          | { success?: boolean; spec?: CircuitSpec; error?: string; needsClarification?: boolean }
           | undefined;
-        if (!result?.success || !result.spec) {
+        if (!result) {
           continue;
         }
 
-        processedToolCallsRef.current.add(toolCallId);
+        if (result.success === false) {
+          store.markToolCallProcessed(toolCallId);
+          if (result.error) {
+            store.addPipelineError({
+              stage: "nlu",
+              title: "NLU Stage Failed",
+              message: result.error,
+              suggestedFix: "Clarify input/output voltages, current, and topology, then retry.",
+              retryable: true,
+            });
+          }
+          continue;
+        }
 
+        if (!result.success || !result.spec) {
+          continue;
+        }
+
+        store.markToolCallProcessed(toolCallId);
+
+        const targetProjectId = store.activeProjectId;
         const spec = result.spec;
-        const store = useAppStore.getState();
         store.setSpec(spec);
         store.setStageStatus("nlu", "done");
         store.setStageProgress("nlu", 1.0, "Complete");
@@ -142,10 +161,11 @@ function PipelineToolSync() {
         );
 
         // Automatically run Schematic Synthesis and GNN/NSGA-II PCB Layout
+        // bound to the project that initiated the request.
         void (async () => {
           try {
-            await useAppStore.getState().runStage("schematic");
-            await useAppStore.getState().runStage("layout");
+            await useAppStore.getState().runStage("schematic", targetProjectId ?? undefined);
+            await useAppStore.getState().runStage("layout", targetProjectId ?? undefined);
           } catch {
             // Errors are surfaced via PipelineErrorCard in the sidepanel
           }

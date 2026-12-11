@@ -35,6 +35,11 @@ def get_routing_status(project_id: str) -> str:
     """Returns the routing status: 'running', 'completed', 'failed', or 'none'"""
     return ROUTING_JOBS.get(project_id, "none")
 
+
+def clear_routing_status(project_id: str) -> None:
+    """Clears cached routing status when layout changes."""
+    ROUTING_JOBS.pop(project_id, None)
+
 def _freerouting_worker(project_id: str):
     try:
         project = get_project(project_id)

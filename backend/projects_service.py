@@ -129,6 +129,21 @@ def update_project(project_id: str, req: ProjectUpdateRequest) -> Optional[Proje
     if req.schematic is not None:
         project.schematic = req.schematic
     if req.optimization is not None:
+        old_layout = project.optimization.layout if project.optimization else None
+        new_layout = req.optimization.layout
+        if old_layout is not None and new_layout is not None:
+            layout_changed = (
+                old_layout.width != new_layout.width
+                or old_layout.height != new_layout.height
+                or old_layout.components != new_layout.components
+            )
+            if layout_changed and new_layout.rawKicadPcb == old_layout.rawKicadPcb:
+                new_layout.rawKicadPcb = None
+                try:
+                    from backend.routing_worker import clear_routing_status
+                    clear_routing_status(project_id)
+                except Exception:
+                    pass
         project.optimization = req.optimization
     if req.currentStage is not None:
         project.currentStage = req.currentStage
