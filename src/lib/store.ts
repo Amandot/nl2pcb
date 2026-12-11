@@ -812,17 +812,23 @@ export const useAppStore = create<AppState>()(
                 );
               },
               onParetoFront: (points) => {
-                updateTargetProject((p) =>
-                  p.optimization
-                    ? {
-                        ...p,
-                        optimization: {
-                          ...p.optimization,
-                          paretoFront: points,
-                        },
-                      }
-                    : p
-                );
+                updateTargetProject((p) => {
+                  if (!p.optimization) return p;
+                  const existingById = new Map(
+                    (p.optimization.paretoFront || []).map((pt) => [pt.id, pt])
+                  );
+                  const merged = points.map((pt) => ({
+                    ...pt,
+                    layout: pt.layout ?? existingById.get(pt.id)?.layout ?? p.optimization!.layout,
+                  }));
+                  return {
+                    ...p,
+                    optimization: {
+                      ...p.optimization,
+                      paretoFront: merged,
+                    },
+                  };
+                });
               },
               onComplete: (result) => {
                 cleanup();

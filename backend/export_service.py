@@ -153,79 +153,175 @@ def generate_circuit_for_topology(
     return topo.build_circuit(circuit_id, params)
 
 
+def _escape_sexpr(value: Any) -> str:
+    """Escapes a string for safe inclusion inside KiCad S-expression quotes."""
+    s = str(value if value is not None else "")
+    return s.replace("\\", "\\\\").replace('"', '\\"').replace("\r", " ").replace("\n", " ")
+
+
+def _snap_grid(val: float, grid: float = 2.54) -> float:
+    return round(val / grid) * grid
+
+
 def generate_kicad_sch_sexpr(project: ProjectState) -> str:
-    """Generates standard KiCad 7/8/9 .kicad_sch S-expression format."""
+    """Generates standard KiCad 7/8/9 .kicad_sch S-expression format with lib_symbols."""
     now_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")
     sch_uuid = str(uuid.uuid4())
-    title = project.name or "NL2PCB Schematic"
+    title = _escape_sexpr(project.name or "NL2PCB Schematic")
+
+    # Collect nodes and edges
+    nodes = list(project.schematic.nodes) if project.schematic else []
+    edges = list(project.schematic.edges) if project.schematic else []
+
+    # Normalize into a uniform list of dicts: {id, ref, value, footprint, x, y}
+    items: List[Dict[str, Any]] = []
+    if not nodes and project.spec:
+        try:
+            circ = generate_circuit_for_topology(
+                project.spec.topology, f"{project.spec.topology}_export", project.spec
+            )
+            for idx, (_, comp) in enumerate(circ.components.items()):
+                items.append(
+                    {
+                        "id": comp.refdes,
+                        "ref": comp.refdes,
+                        "value": comp.value,
+                        "footprint": comp.footprint or "SMD",
+                        "x": _snap_grid(50.8 + (idx % 4) * 38.1),
+                        "y": _snap_grid(50.8 + (idx // 4) * 30.48),
+                    }
+                )
+        except Exception:
+            pass
+    else:
+        for idx, node in enumerate(nodes):
+            # ReactFlow node positions are in px (~80..600); map cleanly to A4 mm coordinates
+            raw_x = node.position.x if node.position else (80.0 + (idx % 4) * 120.0)
+            raw_y = node.position.y if node.position else (80.0 + (idx // 4) * 90.0)
+            mm_x = _snap_grid(35.56 + (raw_x * 0.25))
+            mm_y = _snap_grid(35.56 + (raw_y * 0.25))
+            items.append(
+                {
+                    "id": node.id,
+                    "ref": node.id,
+                    "value": node.value or node.label or "Unknown",
+                    "footprint": node.footprint or "SMD",
+                    "x": mm_x,
+                    "y": mm_y,
+                }
+            )
+
+    unique_fps = sorted({str(it["footprint"]) for it in items})
 
     lines = [
         "(kicad_sch",
-        '  (version 20230121)',
+        "  (version 20230121)",
         '  (generator "nl2pcb")',
         '  (generator_version "1.0")',
         f'  (uuid "{sch_uuid}")',
         '  (paper "A4")',
-        '  (title_block',
+        "  (title_block",
         f'    (title "{title}")',
         f'    (date "{now_str}")',
         '    (company "NL2PCB Automated AI Synthesizer")',
-        '  )',
+        "  )",
+        "  (lib_symbols",
     ]
 
-    # Collect nodes and edges
-    nodes = project.schematic.nodes if project.schematic else []
-    edges = project.schematic.edges if project.schematic else []
+    for fp in unique_fps:
+        esc_fp = _escape_sexpr(fp)
+        lines.extend(
+            [
+                f'    (symbol "Device:{esc_fp}" (pin_numbers hide) (pin_names (offset 0)) (in_bom yes) (on_board yes)',
+                '      (property "Reference" "U" (at 0 2.54 0) (effects (font (size 1.27 1.27))))',
+                f'      (property "Value" "{esc_fp}" (at 0 -2.54 0) (effects (font (size 1.27 1.27))))',
+                f'      (symbol "{esc_fp}_0_1"',
+                "        (rectangle (start -2.54 2.54) (end 2.54 -2.54) (stroke (width 0.254) (type default)) (fill (type background)))",
+                "      )",
+                f'      (symbol "{esc_fp}_1_1"',
+                '        (pin passive line (at -5.08 0 0) (length 2.54) (name "1") (number "1"))',
+                '        (pin passive line (at 5.08 0 180) (length 2.54) (name "2") (number "2"))',
+                "      )",
+                "    )",
+            ]
+        )
 
-    # If no schematic graph nodes, generate from topology if spec exists
-    if not nodes and project.spec:
-        try:
-            circ = generate_circuit_for_topology(project.spec.topology, f"{project.spec.topology}_export", project.spec)
-            idx = 0
-            for ref, comp in circ.components.items():
-                x = 50.0 + (idx % 4) * 40.0
-                y = 50.0 + (idx // 4) * 35.0
-                lines.append(f'  (symbol (lib_id "Device:{comp.footprint}") (at {x:.2f} {y:.2f} 0) (unit 1)')
-                lines.append('    (in_bom yes) (on_board yes) (dnp no)')
-                lines.append(f'    (uuid "{uuid.uuid4()}")')
-                lines.append(f'    (property "Reference" "{comp.refdes}" (at {x:.2f} {y-3.0:.2f} 0) (effects (font (size 1.27 1.27))))')
-                lines.append(f'    (property "Value" "{comp.value}" (at {x:.2f} {y+3.0:.2f} 0) (effects (font (size 1.27 1.27))))')
-                lines.append(f'    (property "Footprint" "{comp.footprint}" (at {x:.2f} {y:.2f} 0) (effects (font (size 1.27 1.27)) (hide yes)))')
-                lines.append('  )')
-                idx += 1
-            lines.append(")")
-            return "\n".join(lines)
-        except Exception:
-            pass
+    lines.append("  )")
 
-    # Use existing nodes
-    for idx, node in enumerate(nodes):
-        x = node.position.x if node.position else (50.0 + (idx % 4) * 45.0)
-        y = node.position.y if node.position else (50.0 + (idx // 4) * 40.0)
-        val = node.value or node.label or "Unknown"
-        fp = node.footprint or "SMD"
-        lines.append(f'  (symbol (lib_id "Device:{fp}") (at {x:.2f} {y:.2f} 0) (unit 1)')
-        lines.append('    (in_bom yes) (on_board yes) (dnp no)')
-        lines.append(f'    (uuid "{uuid.uuid4()}")')
-        lines.append(f'    (property "Reference" "{node.id}" (at {x:.2f} {y-3.0:.2f} 0) (effects (font (size 1.27 1.27))))')
-        lines.append(f'    (property "Value" "{val}" (at {x:.2f} {y+3.0:.2f} 0) (effects (font (size 1.27 1.27))))')
-        lines.append(f'    (property "Footprint" "{fp}" (at {x:.2f} {y:.2f} 0) (effects (font (size 1.27 1.27)) (hide yes)))')
-        lines.append('  )')
+    node_pins: Dict[str, Tuple[Tuple[float, float], Tuple[float, float]]] = {}
+    for it in items:
+        x = it["x"]
+        y = it["y"]
+        esc_fp = _escape_sexpr(it["footprint"])
+        esc_ref = _escape_sexpr(it["ref"])
+        esc_val = _escape_sexpr(it["value"])
+        lines.extend(
+            [
+                f'  (symbol (lib_id "Device:{esc_fp}") (at {x:.2f} {y:.2f} 0) (unit 1)',
+                "    (in_bom yes) (on_board yes) (dnp no)",
+                f'    (uuid "{uuid.uuid4()}")',
+                f'    (property "Reference" "{esc_ref}" (at {x:.2f} {y - 3.81:.2f} 0) (effects (font (size 1.27 1.27))))',
+                f'    (property "Value" "{esc_val}" (at {x:.2f} {y + 3.81:.2f} 0) (effects (font (size 1.27 1.27))))',
+                f'    (property "Footprint" "{esc_fp}" (at {x:.2f} {y:.2f} 0) (effects (font (size 1.27 1.27)) (hide yes)))',
+                '    (pin "1" (uuid "' + str(uuid.uuid4()) + '"))',
+                '    (pin "2" (uuid "' + str(uuid.uuid4()) + '"))',
+                "  )",
+            ]
+        )
+        node_pins[str(it["id"])] = ((x - 5.08, y), (x + 5.08, y))
 
-    # Add wire connections for edges
-    node_coords = {
-        n.id: (n.position.x if n.position else (50.0 + (i % 4) * 45.0),
-               n.position.y if n.position else (50.0 + (i // 4) * 40.0))
-        for i, n in enumerate(nodes)
-    }
+    # Add orthogonal wire connections between pin endpoints
     for edge in edges:
-        if edge.source in node_coords and edge.target in node_coords:
-            p1 = node_coords[edge.source]
-            p2 = node_coords[edge.target]
-            lines.append(f'  (wire (pts (xy {p1[0]:.2f} {p1[1]:.2f}) (xy {p2[0]:.2f} {p2[1]:.2f})) (stroke (width 0) (type default)) (uuid "{uuid.uuid4()}"))')
+        if edge.source in node_pins and edge.target in node_pins:
+            p1 = node_pins[edge.source][1]  # right pin of source
+            p2 = node_pins[edge.target][0]  # left pin of target
+            mid_x = _snap_grid((p1[0] + p2[0]) / 2.0)
+            if abs(p1[1] - p2[1]) < 0.01:
+                lines.append(
+                    f'  (wire (pts (xy {p1[0]:.2f} {p1[1]:.2f}) (xy {p2[0]:.2f} {p2[1]:.2f})) (stroke (width 0) (type default)) (uuid "{uuid.uuid4()}"))'
+                )
+            else:
+                lines.append(
+                    f'  (wire (pts (xy {p1[0]:.2f} {p1[1]:.2f}) (xy {mid_x:.2f} {p1[1]:.2f})) (stroke (width 0) (type default)) (uuid "{uuid.uuid4()}"))'
+                )
+                lines.append(
+                    f'  (wire (pts (xy {mid_x:.2f} {p1[1]:.2f}) (xy {mid_x:.2f} {p2[1]:.2f})) (stroke (width 0) (type default)) (uuid "{uuid.uuid4()}"))'
+                )
+                lines.append(
+                    f'  (wire (pts (xy {mid_x:.2f} {p2[1]:.2f}) (xy {p2[0]:.2f} {p2[1]:.2f})) (stroke (width 0) (type default)) (uuid "{uuid.uuid4()}"))'
+                )
+            if edge.netName:
+                esc_net = _escape_sexpr(edge.netName)
+                lines.append(
+                    f'  (label "{esc_net}" (at {mid_x:.2f} {p1[1]:.2f} 0) (effects (font (size 1.27 1.27))) (uuid "{uuid.uuid4()}"))'
+                )
 
     lines.append(")")
     return "\n".join(lines)
+
+
+def validate_kicad_sch_erc(sch_content: str) -> Dict[str, Any]:
+    """Runs `kicad-cli sch erc` on a schematic string when kicad-cli is installed."""
+    import shutil
+    if not shutil.which("kicad-cli"):
+        return {"available": False, "passed": None, "message": "kicad-cli not installed"}
+
+    with tempfile.TemporaryDirectory() as tmpdir:
+        sch_path = os.path.join(tmpdir, "check.kicad_sch")
+        rpt_path = os.path.join(tmpdir, "erc.json")
+        with open(sch_path, "w", encoding="utf-8") as f:
+            f.write(sch_content)
+        proc = subprocess.run(
+            ["kicad-cli", "sch", "erc", "--format", "json", "--output", rpt_path, sch_path],
+            capture_output=True,
+            text=True,
+        )
+        return {
+            "available": True,
+            "passed": proc.returncode == 0,
+            "returncode": proc.returncode,
+            "stderr": proc.stderr.strip(),
+        }
 
 
 def export_kicad_sch(project: ProjectState) -> Tuple[str, str, str]:

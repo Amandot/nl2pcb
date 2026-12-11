@@ -683,24 +683,37 @@ function PcbView() {
   const routeStatus = useAppStore((state) => state.routeStatus);
   const setRouteStatus = useAppStore((state) => state.setRouteStatus);
   const startAutoRoute = useAppStore((state) => state.startAutoRoute);
+  const syncActiveProjectFromBackend = useAppStore((state) => state.syncActiveProjectFromBackend);
+  const addLog = useAppStore((state) => state.addLog);
   const { viewMode, showTraces, showRatsnest, showSilkscreen, showEmiHeatmap } = pcbViewer;
   const projectId = activeProject.id;
 
   React.useEffect(() => {
     if (!projectId) return;
+    let prevStatus = useAppStore.getState().routeStatus;
     const interval = setInterval(async () => {
       try {
         const res = await fetch(`${BACKEND_URL}/api/projects/${projectId}/route/status`);
         if (res.ok) {
           const data = await res.json();
-          setRouteStatus(data.status);
+          const nextStatus = data.status as string;
+          if (nextStatus !== prevStatus) {
+            setRouteStatus(nextStatus);
+            if (nextStatus === 'completed') {
+              addLog('Auto-routing completed; syncing routed KiCad PCB from backend.');
+              void syncActiveProjectFromBackend();
+            } else if (nextStatus === 'failed' && data.error) {
+              addLog(`[ERROR] Auto-routing failed: ${data.error}`);
+            }
+            prevStatus = nextStatus;
+          }
         }
       } catch {
         // Ignore polling error when backend is unreachable
       }
     }, 2000);
     return () => clearInterval(interval);
-  }, [projectId, setRouteStatus]);
+  }, [projectId, setRouteStatus, syncActiveProjectFromBackend, addLog]);
 
   const startRouting = async () => {
     await startAutoRoute();
@@ -837,6 +850,7 @@ function PcbView() {
               showRatsnest={showRatsnest}
               showSilkscreen={showSilkscreen}
               showEmiHeatmap={showEmiHeatmap}
+              rawKicadPcb={layout.rawKicadPcb}
             />
           </div>
 

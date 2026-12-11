@@ -1,10 +1,7 @@
 """
-NL2PCB Background Worker Service (Phase 10).
-Dedicated background execution engine for heavy compute workloads:
-- Asynchronous NSGA-II multi-objective genetic optimization
-- GNN placement inference & CNN surrogate scoring
-- Batch EMI simulations and validation sweeps
-- Graceful lifecycle management with container healthcheck reporting
+NL2PCB Background Worker Heartbeat Stub (Phase 10).
+Lightweight container heartbeat/healthcheck reporter; actual stage jobs
+are executed asynchronously by backend.orchestration_service.
 """
 
 import os
@@ -16,10 +13,7 @@ import argparse
 from pathlib import Path
 from typing import Dict, Any, Optional
 
-# Ensure ROOT_DIR in sys.path
-ROOT_DIR = Path(__file__).resolve().parent.parent
-if str(ROOT_DIR) not in sys.path:
-    sys.path.insert(0, str(ROOT_DIR))
+BACKEND_DIR = Path(__file__).resolve().parent
 
 import torch
 
@@ -64,7 +58,10 @@ def touch_heartbeat(heartbeat_path: Path):
         print(f"[!] Warning: Failed to update heartbeat file: {e}")
 
 
-async def main_worker_loop(poll_interval: float = 2.0, heartbeat_file: str = "jobs/worker.heartbeat"):
+async def main_worker_loop(
+    poll_interval: float = 2.0,
+    heartbeat_file: str = str(BACKEND_DIR / "jobs" / "worker.heartbeat"),
+):
     global RUNNING
     print_worker_banner()
 

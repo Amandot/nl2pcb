@@ -48,6 +48,7 @@ export interface PCBViewer3DProps {
   showRatsnest?: boolean;
   showSilkscreen?: boolean;
   showEmiHeatmap?: boolean;
+  rawKicadPcb?: string;
 }
 
 type PartCategory = 'ic' | 'inductor' | 'capacitor' | 'resistor' | 'connector' | 'diode';
@@ -277,17 +278,39 @@ function ComponentMesh({ comp, isSelected, boardW, boardH, showSilkscreen, onCli
   );
 }
 
+function parseKicadSegments(rawKicadPcb: string | undefined, boardW: number, boardH: number) {
+  if (!rawKicadPcb) return [];
+  const segs: Array<{ x1: number; z1: number; x2: number; z2: number; color: string; width: number }> = [];
+  const re =
+    /\(segment\s+\(start\s+([-\d.]+)\s+([-\d.]+)\)\s+\(end\s+([-\d.]+)\s+([-\d.]+)\)\s+\(width\s+([-\d.]+)\)\s+\(layer\s+"([^"]+)"\)/g;
+  let match: RegExpExecArray | null;
+  while ((match = re.exec(rawKicadPcb)) !== null) {
+    const sx = parseFloat(match[1]) - boardW / 2;
+    const sz = -(parseFloat(match[2]) - boardH / 2);
+    const ex = parseFloat(match[3]) - boardW / 2;
+    const ez = -(parseFloat(match[4]) - boardH / 2);
+    const w = Math.max(0.15, parseFloat(match[5]) || 0.25);
+    const layer = match[6];
+    const color = layer.startsWith('B.') ? '#38bdf8' : '#f59e0b';
+    segs.push({ x1: sx, z1: sz, x2: ex, z2: ez, color, width: w });
+  }
+  return segs;
+}
+
 function CopperTraces({
   components,
   ratsnest,
   boardW,
   boardH,
+  rawKicadPcb,
 }: {
   components: PlacedComponent[];
   ratsnest: RatsnestConnection[];
   boardW: number;
   boardH: number;
+  rawKicadPcb?: string;
 }) {
+  const routedSegments = parseKicadSegments(rawKicadPcb, boardW, boardH);
   const segments: Array<{
     x1: number;
     z1: number;
@@ -295,9 +318,9 @@ function CopperTraces({
     z2: number;
     color: string;
     width: number;
-  }> = [];
+  }> = [...routedSegments];
 
-  if (ratsnest.length > 0) {
+  if (segments.length === 0 && ratsnest.length > 0) {
     for (const conn of ratsnest) {
       const x1 = conn.fromPadXY[0] - boardW / 2;
       const z1 = -(conn.fromPadXY[1] - boardH / 2);
@@ -560,6 +583,7 @@ export default function PCBViewer3D({
   showRatsnest = true,
   showSilkscreen = true,
   showEmiHeatmap = false,
+  rawKicadPcb,
 }: PCBViewer3DProps) {
   const layoutVersion = useMemo(() => {
     const compSig = components
@@ -630,7 +654,7 @@ export default function PCBViewer3D({
     <>
       <BoardMesh width={boardWidthMm} height={boardHeightMm} showSilkscreen={showSilkscreen} />
       {showTraces && (
-        <CopperTraces components={components} ratsnest={ratsnest} boardW={boardWidthMm} boardH={boardHeightMm} />
+        <CopperTraces components={components} ratsnest={ratsnest} boardW={boardWidthMm} boardH={boardHeightMm} rawKicadPcb={rawKicadPcb} />
       )}
       {showEmiHeatmap && (
         <EmiNearFieldOverlay components={components} boardW={boardWidthMm} boardH={boardHeightMm} />

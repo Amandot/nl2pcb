@@ -1,13 +1,10 @@
-import sys
 import os
 from pathlib import Path
 from typing import List, Optional
 
 BACKEND_DIR = Path(__file__).resolve().parent
-ROOT_DIR = BACKEND_DIR.parent
-for p in [str(ROOT_DIR), str(BACKEND_DIR)]:
-    if p not in sys.path:
-        sys.path.insert(0, p)
+JOBS_DIR = BACKEND_DIR / "jobs"
+JOBS_DIR.mkdir(parents=True, exist_ok=True)
 
 from fastapi import (
     FastAPI,
@@ -15,12 +12,13 @@ from fastapi import (
     BackgroundTasks,
     WebSocket,
     Query,
+    Request,
     Response,
     status,
 )
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
-from fastapi.responses import StreamingResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, ValidationError
 
 from backend.models import (
@@ -49,33 +47,44 @@ import backend.export_service as export_service
 import backend.routing_worker as routing_worker
 import uvicorn
 
-os.makedirs("jobs", exist_ok=True)
-
 app = FastAPI(
     title="NL2PCB Orchestration API",
     description="Backend orchestration service for NL2PCB: Project CRUD, Stage Jobs, Live WebSockets, and KiCad/JSON/PNG Exporter.",
     version="1.0.0",
 )
 
+_raw_origins = os.getenv("CORS_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000")
+ALLOWED_ORIGINS = [o.strip() for o in _raw_origins.split(",") if o.strip()]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=ALLOWED_ORIGINS,
     allow_credentials=True,
-    allow_methods=["*"],
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=["*"],
 )
 
-app.mount("/jobs", StaticFiles(directory="jobs"), name="jobs")
+
+@app.middleware("http")
+async def optional_api_key_guard(request: Request, call_next):
+    configured_key = os.getenv("NL2PCB_API_KEY", "").strip()
+    if configured_key and request.method in ("POST", "PUT", "PATCH", "DELETE"):
+        provided_key = request.headers.get("X-API-Key", "").strip()
+        if provided_key != configured_key:
+            return JSONResponse(status_code=401, content={"detail": "Invalid or missing X-API-Key"})
+    return await call_next(request)
+
+
+app.mount("/jobs", StaticFiles(directory=str(JOBS_DIR)), name="jobs")
+
 
 @app.get("/health", tags=["System"])
 def health_check():
-    """Health check endpoint for container orchestrators and load balancers."""
-    import torch
+    """Cheap health check endpoint for container orchestrators and load balancers."""
     return {
         "status": "ok",
         "service": "nl2pcb-backend",
-        "cuda_available": torch.cuda.is_available(),
-        "device_name": torch.cuda.get_device_name(0) if torch.cuda.is_available() else "cpu"
+        "projects_loaded": len(projects_service.list_projects()),
     }
 
 
@@ -162,7 +171,10 @@ def route_project_board(project_id: str):
 
 @app.get("/api/projects/{project_id}/route/status", tags=["Projects"])
 def get_route_status(project_id: str):
-    return {"status": routing_worker.get_routing_status(project_id)}
+    return {
+        "status": routing_worker.get_routing_status(project_id),
+        "error": routing_worker.get_routing_error(project_id),
+    }
 
 # =========================================================================
 # Phase 8 — Reference Circuit Example Endpoints
@@ -267,6 +279,18 @@ async def cancel_job_endpoint(job_id: str):
     return {"status": job.status, "job_id": job.job_id}
 
 
+@app.get("/api/jobs/{job_id}/pareto/{point_id}", tags=["Jobs"])
+def get_job_pareto_point(job_id: str, point_id: str):
+    """Fetches the full Pareto layout candidate for a job on demand."""
+    job = orchestration_service.get_job(job_id)
+    if not job:
+        raise HTTPException(status_code=404, detail=f"Job '{job_id}' not found.")
+    for pt in job.pareto_front:
+        if str(pt.get("id")) == point_id:
+            return pt
+    raise HTTPException(status_code=404, detail=f"Pareto point '{point_id}' not found.")
+
+
 @app.websocket("/api/jobs/{job_id}/stream")
 async def job_websocket_stream(websocket: WebSocket, job_id: str):
     """
@@ -276,6 +300,16 @@ async def job_websocket_stream(websocket: WebSocket, job_id: str):
       - Logs drawer: timestamped log lines
       - Optimization chart: generation convergence fitness & Pareto front points
     """
+    configured_key = os.getenv("NL2PCB_API_KEY", "").strip()
+    if configured_key:
+        provided = (
+            websocket.headers.get("x-api-key")
+            or websocket.query_params.get("api_key")
+            or ""
+        ).strip()
+        if provided != configured_key:
+            await websocket.close(code=1008)
+            return
     await orchestration_service.handle_job_websocket(job_id, websocket)
 
 
@@ -404,7 +438,7 @@ class SynthesisGenerateResponse(BaseModel):
     status: str
 
 
-@app.post("/api/synthesis/generate", response_model=SynthesisGenerateResponse, tags=["Synthesis"])
+@app.post("/api/synthesis/generate", response_model=SynthesisGenerateResponse, tags=["Synthesis (Legacy)"], deprecated=True)
 def generate_synthesis(spec: CircuitSpec, background_tasks: BackgroundTasks):
     try:
         job_id = create_synth_job()
@@ -414,7 +448,7 @@ def generate_synthesis(spec: CircuitSpec, background_tasks: BackgroundTasks):
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@app.get("/api/synthesis/status/{job_id}", response_model=SynthesisJobStatus, tags=["Synthesis"])
+@app.get("/api/synthesis/status/{job_id}", response_model=SynthesisJobStatus, tags=["Synthesis (Legacy)"], deprecated=True)
 def get_synthesis_status(job_id: str):
     job = get_synth_job(job_id)
     if not job:
@@ -457,4 +491,4 @@ async def stream_optimize_progress(job_id: str):
 
 
 if __name__ == "__main__":
-    uvicorn.run("main:app", host="0.0.0.0", port=8000, reload=True)
+    uvicorn.run("backend.main:app", host="0.0.0.0", port=8000, reload=True)

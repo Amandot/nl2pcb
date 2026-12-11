@@ -242,11 +242,12 @@ class NSGA2Optimizer:
 
         convergence_history: List[Dict[str, Any]] = []
 
-        # Baseline stats from first generation for reduction metrics
-        base_best_fitness = max(ind.fitness.composite_fitness for ind in population)
-        base_best_emi = min(ind.fitness.emi_score for ind in population)
-        base_best_trace = min(ind.fitness.trace_length_mm for ind in population)
-        base_best_area = min(ind.fitness.board_area_mm2 for ind in population)
+        # Baseline stats from unoptimized initial population average
+        pop_count = max(1, len(population))
+        base_best_fitness = sum(ind.fitness.composite_fitness for ind in population) / pop_count
+        base_best_emi = sum(ind.fitness.emi_score for ind in population) / pop_count
+        base_best_trace = sum(ind.fitness.trace_length_mm for ind in population) / pop_count
+        base_best_area = sum(ind.fitness.board_area_mm2 for ind in population) / pop_count
 
         for gen in range(1, self.generations + 1):
             t_gen_start = time.time()

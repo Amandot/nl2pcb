@@ -341,8 +341,13 @@ async def run_schematic_worker(job_id: str, req: JobRunRequest) -> None:
                 f"Synthesis template missing: Topology '{topology_name}' has no available synthesis template or generator in the library."
             )
 
-        # Generate topology circuit
-        circuit = export_service.generate_circuit_for_topology(topology_name, f"{topology_name}_synth", spec)
+        # Generate topology circuit off the event loop
+        circuit = await asyncio.to_thread(
+            export_service.generate_circuit_for_topology,
+            topology_name,
+            f"{topology_name}_synth",
+            spec,
+        )
 
         job.progress = 0.5
         log_msg = job.add_log(f"[INFO] Generated {len(circuit.components)} components and {len(circuit.nets)} schematic nets.")
@@ -495,6 +500,10 @@ async def run_layout_worker(job_id: str, req: JobRunRequest) -> None:
 
                 pareto_points = event.get("paretoFront", [])
                 job.pareto_front = pareto_points
+                pareto_summaries = [
+                    {k: v for k, v in pt.items() if k != "layout"}
+                    for pt in pareto_points
+                ]
 
                 log_entry = job.add_log(
                     f"[INFO] Gen {gen:02d}/{total_gen:02d} | Best Fitness: {best_fit:.2f} | Front Size: {len(pareto_points)}"
@@ -505,7 +514,7 @@ async def run_layout_worker(job_id: str, req: JobRunRequest) -> None:
                         asyncio.run_coroutine_threadsafe(broadcast_job_event(job_id, "log", {"log": log_entry}), loop)
                         asyncio.run_coroutine_threadsafe(broadcast_job_event(job_id, "status", {"progress": progress, "step": job.step}), loop)
                         asyncio.run_coroutine_threadsafe(broadcast_job_event(job_id, "convergence", {"point": conv_pt, "generation": gen, "fitness": best_fit}), loop)
-                        asyncio.run_coroutine_threadsafe(broadcast_job_event(job_id, "pareto_front", {"pareto_front": pareto_points}), loop)
+                        asyncio.run_coroutine_threadsafe(broadcast_job_event(job_id, "pareto_front", {"pareto_front": pareto_summaries}), loop)
                 except Exception:
                     pass
 

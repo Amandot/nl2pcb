@@ -40,7 +40,11 @@ def regex_fallback_parse(text: str) -> dict:
             topo = cand
             break
     if topo == "unknown":
-        if "regulator" in t or "linear" in t:
+        if "step-down" in t or "step down" in t:
+            topo = "buck"
+        elif "step-up" in t or "step up" in t:
+            topo = "boost"
+        elif "regulator" in t or "linear" in t:
             topo = "ldo"
         elif "filter" in t or "opamp" in t:
             topo = "opamp_filter"
@@ -129,7 +133,7 @@ def regex_fallback_parse(text: str) -> dict:
         "topology": topo,
         "vin": vin,
         "vout": vout,
-        "current": current if current != "unknown" else "1A",
+        "current": current,
         "frequency": freq,
         "constraints": constraints,
         "packagePreferences": [],
@@ -167,7 +171,10 @@ def parse_description(text: str) -> dict:
 
 def is_under_confident(spec_dict: dict) -> bool:
     """Check if the parsed spec is missing critical parameters."""
+    topo = str(spec_dict.get('topology', '')).lower()
     critical_keys = ['topology', 'vin', 'vout']
+    if topo not in ('opamp_filter', 'mcu_board'):
+        critical_keys.append('current')
     for key in critical_keys:
         val = spec_dict.get(key)
         if not val or str(val).lower() == "unknown" or str(val).strip() == "":
@@ -177,12 +184,17 @@ def is_under_confident(spec_dict: dict) -> bool:
 
 def generate_clarification(spec_dict: dict) -> str:
     missing = []
-    if not spec_dict.get('topology') or str(spec_dict.get('topology')).lower() == 'unknown':
-        missing.append("topology (e.g., buck, boost)")
+    topo = str(spec_dict.get('topology', '')).lower()
+    if not topo or topo == 'unknown':
+        missing.append("topology (e.g., buck, boost, ldo)")
     if not spec_dict.get('vin') or str(spec_dict.get('vin')).lower() == 'unknown':
         missing.append("input voltage (Vin)")
     if not spec_dict.get('vout') or str(spec_dict.get('vout')).lower() == 'unknown':
         missing.append("output voltage (Vout)")
+    if topo not in ('opamp_filter', 'mcu_board') and (
+        not spec_dict.get('current') or str(spec_dict.get('current')).lower() == 'unknown'
+    ):
+        missing.append("load current (Iout)")
 
     if not missing:
         return "Could you provide more specific details about your circuit requirements?"

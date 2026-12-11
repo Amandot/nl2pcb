@@ -59,3 +59,29 @@
 - `npx tsc --noEmit`
 - `npx eslint src`
 - `npm run build`
+
+## Phase 4 — Backend Robustness (`D1-D12`)
+
+### Changes
+- **Atomic project persistence & locking (`D1`)**:
+  - Updated `backend/projects_service.py` to guard `_PROJECTS` reads/writes with `threading.RLock()` and persist atomically via `tempfile.mkstemp` + `os.fsync` + `os.replace`.
+- **Non-blocking workers & cheap `/health` (`D2, D3`)**:
+  - Removed `import torch` from `/health` in `backend/main.py` and moved blocking schematic synthesis in `backend/orchestration_service.py` to `asyncio.to_thread`.
+- **Auto-router failure reporting & routed copper rendering (`D4`)**:
+  - Updated `backend/routing_worker.py` to fail the job (`ROUTING_JOBS[project_id] = "failed"`) with explicit errors whenever `kicad-cli`, `java`, `freerouting.jar`, or `pcbnew` is missing or errors, and exposed `error` on `GET /api/projects/{project_id}/route/status`.
+  - Updated `src/components/workspace/Workspace.tsx` and `src/components/workspace/PCBViewer3D.tsx` to sync `rawKicadPcb` when routing completes and render parsed KiCad `(segment ...)` copper traces.
+- **Robust `CircuitSpec` & regex parser (`D6, D7`)**:
+  - Updated `backend/models.py` (`_parse_voltage_volts`) to parse `3,3V`, `3.3 volts`, `3300 mV`, etc., and validate `buck`, `boost`, and `ldo` voltage constraints.
+  - Updated `backend/nlp_parser.py` to map `step-down` -> `buck` and `step-up` -> `boost`, and to ask for missing load current instead of silently defaulting to `1A`.
+- **EMI baseline & Pareto streaming (`D8, D9`)**:
+  - Updated `pipeline/optimization/nsga2.py` to compute `beforeEmi`, `beforeTraceLength`, and `beforeArea` from the initial unoptimized population mean instead of `min(...)`.
+  - Updated `backend/orchestration_service.py` to broadcast Pareto summaries (without `layout`) per generation and added `GET /api/jobs/{job_id}/pareto/{point_id}` in `backend/main.py` (with summary merging in `src/lib/store.ts`).
+- **Unified imports, CORS, optional API key, legacy labels & `.kicad_sch` exporter (`D10, D11, D12`)**:
+  - Removed `sys.path` hacks in `backend/main.py` and `backend/worker.py`, made `jobs/` paths absolute from `BACKEND_DIR`, fixed `uvicorn.run("backend.main:app", ...)`, restricted CORS to `CORS_ORIGINS`, added optional `NL2PCB_API_KEY` guard for write endpoints and WebSocket, and marked `/api/synthesis/*` as `deprecated=True`.
+  - Updated `backend/export_service.py` (`generate_kicad_sch_sexpr`) with `(lib_symbols ...)`, S-expression string escaping, grid-snapped pin endpoints, orthogonal wires, net labels, and `validate_kicad_sch_erc` (`kicad-cli sch erc` when installed).
+
+### Verification
+- `npx tsc --noEmit`
+- `npx eslint src`
+- `python -m compileall -q -x ".*(\.venv|venv|__pycache__).*" backend pipeline`
+- `npm run build`

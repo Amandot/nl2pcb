@@ -1,5 +1,28 @@
+import re
 from pydantic import BaseModel, Field, model_validator
 from typing import Optional, List, Union, Dict, Any
+
+
+def _parse_voltage_volts(raw: Union[float, int, str]) -> Optional[float]:
+    """Parses voltage values such as '3,3V', '3.3 volts', '3300 mV', or 12.0 into Volts."""
+    if isinstance(raw, (int, float)):
+        return float(raw)
+    s = str(raw).strip().lower()
+    if not s or s == "unknown":
+        return None
+    # Normalize European decimal comma (e.g. '3,3v' -> '3.3v')
+    s = re.sub(r"(\d),(\d)", r"\1.\2", s)
+    match = re.search(r"([-+]?\d+(?:\.\d+)?)\s*(mv|millivolts?|kv|kilovolts?|v(?:dc|ac)?|volts?)?", s)
+    if not match:
+        return None
+    val = float(match.group(1))
+    unit = (match.group(2) or "v").lower()
+    if unit.startswith("mv") or unit.startswith("millivolt"):
+        return val / 1000.0
+    if unit.startswith("kv") or unit.startswith("kilovolt"):
+        return val * 1000.0
+    return val
+
 
 class CircuitSpec(BaseModel):
     topology: str = Field(description="The topology of the circuit, e.g., 'buck', 'boost', 'ldo'")
@@ -12,13 +35,9 @@ class CircuitSpec(BaseModel):
 
     @model_validator(mode='after')
     def check_voltages(self) -> 'CircuitSpec':
-        try:
-            v_in_str = str(self.vin).replace('V', '').replace('v', '').strip()
-            v_out_str = str(self.vout).replace('V', '').replace('v', '').strip()
-            v_in = float(v_in_str)
-            v_out = float(v_out_str)
-        except ValueError:
-            # Cannot parse as float, let it pass for now
+        v_in = _parse_voltage_volts(self.vin)
+        v_out = _parse_voltage_volts(self.vout)
+        if v_in is None or v_out is None:
             return self
 
         topo = self.topology.lower()
@@ -26,6 +45,8 @@ class CircuitSpec(BaseModel):
             raise ValueError(f"For a buck converter, Vout ({v_out}V) must be less than Vin ({v_in}V).")
         if "boost" in topo and v_out <= v_in:
             raise ValueError(f"For a boost converter, Vout ({v_out}V) must be greater than Vin ({v_in}V).")
+        if "ldo" in topo and v_out > v_in:
+            raise ValueError(f"For an LDO regulator, Vout ({v_out}V) must not exceed Vin ({v_in}V).")
         return self
 
 class ParseResponse(BaseModel):
