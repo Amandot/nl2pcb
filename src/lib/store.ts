@@ -18,6 +18,7 @@ import {
   createProject as apiCreateProject,
   deleteProject as apiDeleteProject,
   getProject as apiGetProject,
+  cancelJob as apiCancelJob,
   BACKEND_URL,
 } from './api/mockClient';
 
@@ -50,6 +51,12 @@ export interface PcbViewerState {
   showEmiHeatmap: boolean;
 }
 
+export interface OptimizationRunOptions {
+  generations: number;
+  popSize: number;
+  seed: number;
+}
+
 export interface PipelineError {
   id: string;
   stage: PipelineStage;
@@ -78,6 +85,8 @@ interface AppState {
   stageProgress: Record<PipelineStage, number>;
   stageStep: Record<PipelineStage, string>;
   setStageProgress: (stage: PipelineStage, progress: number, step?: string) => void;
+  optimizationOptions: OptimizationRunOptions;
+  setOptimizationOptions: (patch: Partial<OptimizationRunOptions>) => void;
 
   // Error States & Chat-surfaced Notifications
   pipelineErrors: PipelineError[];
@@ -122,8 +131,16 @@ interface AppState {
   addLog: (message: string) => void;
 
   // Real Backend Execution & Loading
-  runStage: (stage: PipelineStage, targetProjectId?: string) => Promise<void>;
-  runAllStages: (targetProjectId?: string) => Promise<void>;
+  runStage: (
+    stage: PipelineStage,
+    targetProjectId?: string,
+    options?: Partial<OptimizationRunOptions>
+  ) => Promise<void>;
+  cancelStage: (stage: PipelineStage, targetProjectId?: string) => Promise<void>;
+  runAllStages: (
+    targetProjectId?: string,
+    options?: Partial<OptimizationRunOptions>
+  ) => Promise<void>;
   loadExampleProject: (exampleId: string) => Promise<void>;
   syncActiveProjectFromBackend: () => Promise<void>;
 
@@ -194,6 +211,7 @@ export const useAppStore = create<AppState>()(
     (set, get) => {
       const inFlightStages = new Set<string>();
       const processedToolCalls = new Set<string>();
+      const activeJobCleanups = new Map<string, { jobId: string; cleanup: () => void; cancelResolve?: () => void }>();
       return ({
       activeTab: 'spec',
       setActiveTab: (tab) => set({ activeTab: tab }),
@@ -263,6 +281,29 @@ export const useAppStore = create<AppState>()(
             : state.stageStep,
         })),
 
+      optimizationOptions: {
+        generations: 10,
+        popSize: 16,
+        seed: 42,
+      },
+      setOptimizationOptions: (patch) =>
+        set((state) => ({
+          optimizationOptions: {
+            generations:
+              patch.generations !== undefined
+                ? Math.max(1, Math.min(200, Math.round(patch.generations)))
+                : state.optimizationOptions.generations,
+            popSize:
+              patch.popSize !== undefined
+                ? Math.max(4, Math.min(200, Math.round(patch.popSize)))
+                : state.optimizationOptions.popSize,
+            seed:
+              patch.seed !== undefined && Number.isFinite(patch.seed)
+                ? Math.round(patch.seed)
+                : state.optimizationOptions.seed,
+          },
+        })),
+
       pipelineErrors: [],
       addPipelineError: (error) =>
         set((state) => ({
@@ -303,6 +344,17 @@ export const useAppStore = create<AppState>()(
       },
 
       deleteProject: (id: string) => {
+        (['nlu', 'schematic', 'layout'] as PipelineStage[]).forEach((st) => {
+          const key = `${id}:${st}`;
+          const entry = activeJobCleanups.get(key);
+          if (entry) {
+            entry.cleanup();
+            entry.cancelResolve?.();
+            activeJobCleanups.delete(key);
+            inFlightStages.delete(key);
+            void apiCancelJob(entry.jobId).catch(() => {});
+          }
+        });
         set((state) => {
           const newProjects = state.projects.filter((p) => p.id !== id);
           if (newProjects.length === 0) {
@@ -663,7 +715,11 @@ export const useAppStore = create<AppState>()(
       // Real Job Execution with WebSocket Streaming & Fallback Polling
       // =====================================================================
 
-      runStage: async (stage: PipelineStage, targetProjectId?: string) => {
+      runStage: async (
+        stage: PipelineStage,
+        targetProjectId?: string,
+        options?: Partial<OptimizationRunOptions>
+      ) => {
         const state = get();
         const projectId = targetProjectId ?? state.activeProjectId;
         const targetProject = state.projects.find((p) => p.id === projectId);
@@ -674,6 +730,14 @@ export const useAppStore = create<AppState>()(
           return;
         }
         inFlightStages.add(lockKey);
+
+        const previousStage = targetProject.currentStage;
+        const previousStatus = targetProject.stageStatuses[stage];
+        const runOpts: OptimizationRunOptions = {
+          generations: options?.generations ?? state.optimizationOptions.generations,
+          popSize: options?.popSize ?? state.optimizationOptions.popSize,
+          seed: options?.seed ?? state.optimizationOptions.seed,
+        };
 
         const updateTargetProject = (updater: (p: ProjectState) => ProjectState) => {
           set((s) => ({
@@ -692,20 +756,36 @@ export const useAppStore = create<AppState>()(
           stageStatuses: { ...p.stageStatuses, [stage]: 'running' },
           logs: [...p.logs, `[${new Date().toISOString()}] Dispatched ${stage.toUpperCase()} job to backend.`],
         }));
-        state.setStageProgress(stage, 0.05, 'Starting worker...');
+        if (state.activeProjectId === projectId) {
+          state.setStageProgress(stage, 0.05, 'Starting worker...');
+        }
 
         try {
           const jobResponse = await spawnStageJob(stage, {
             project_id: projectId,
             spec: targetProject.spec || undefined,
-            generations: 8,
-            pop_size: 12,
-            seed: 42,
+            generations: runOpts.generations,
+            pop_size: runOpts.popSize,
+            seed: runOpts.seed,
           });
 
           const jobId = jobResponse.job_id;
 
           await new Promise<void>((resolve, reject) => {
+            const handleCancelled = () => {
+              activeJobCleanups.delete(lockKey);
+              updateTargetProject((p) => ({
+                ...p,
+                currentStage: previousStage,
+                stageStatuses: { ...p.stageStatuses, [stage]: previousStatus },
+                logs: [...p.logs, `[${new Date().toISOString()}] ${stage.toUpperCase()} stage cancelled.`],
+              }));
+              if (get().activeProjectId === projectId) {
+                get().setStageProgress(stage, 0, 'Cancelled');
+              }
+              resolve();
+            };
+
             const cleanup = streamJob(jobId, {
               onStatus: ({ progress, step }) => {
                 if (get().activeProjectId === projectId) {
@@ -782,9 +862,11 @@ export const useAppStore = create<AppState>()(
               },
               onError: (errMessage) => {
                 cleanup();
+                activeJobCleanups.delete(lockKey);
                 const curState = get();
                 updateTargetProject((p) => ({
                   ...p,
+                  currentStage: previousStage,
                   stageStatuses: { ...p.stageStatuses, [stage]: 'error' as StageStatus },
                   logs: [...p.logs, `[${new Date().toISOString()}] [ERROR] ${stage.toUpperCase()} failed: ${errMessage}`],
                 }));
@@ -801,15 +883,27 @@ export const useAppStore = create<AppState>()(
                 }
                 reject(new Error(errMessage));
               },
+              onCancelled: () => {
+                cleanup();
+                handleCancelled();
+              },
+            });
+
+            activeJobCleanups.set(lockKey, {
+              jobId,
+              cleanup,
+              cancelResolve: handleCancelled,
             });
           });
         } catch (err: unknown) {
           const curState = get();
           updateTargetProject((p) => ({
             ...p,
+            currentStage: previousStage,
             stageStatuses: { ...p.stageStatuses, [stage]: 'error' as StageStatus },
           }));
           if (curState.activeProjectId === projectId) {
+            curState.setStageProgress(stage, 0, 'Failed');
             const msg = err instanceof Error ? err.message : 'Connection error';
             const parsed = categorizePipelineError(stage, msg);
             curState.addPipelineError({
@@ -820,12 +914,35 @@ export const useAppStore = create<AppState>()(
               retryable: true,
             });
           }
+          throw err;
         } finally {
+          activeJobCleanups.delete(lockKey);
           inFlightStages.delete(lockKey);
         }
       },
 
-      runAllStages: async (targetProjectId?: string) => {
+      cancelStage: async (stage: PipelineStage, targetProjectId?: string) => {
+        const projectId = targetProjectId ?? get().activeProjectId;
+        if (!projectId) return;
+        const lockKey = `${projectId}:${stage}`;
+        const entry = activeJobCleanups.get(lockKey);
+        if (entry) {
+          entry.cleanup();
+          entry.cancelResolve?.();
+          activeJobCleanups.delete(lockKey);
+          inFlightStages.delete(lockKey);
+          try {
+            await apiCancelJob(entry.jobId);
+          } catch {
+            // Backend job may have already completed
+          }
+        }
+      },
+
+      runAllStages: async (
+        targetProjectId?: string,
+        options?: Partial<OptimizationRunOptions>
+      ) => {
         const state = get();
         const projectId = targetProjectId ?? state.activeProjectId ?? undefined;
         const activeProject = state.projects.find((p) => p.id === projectId);
@@ -839,7 +956,7 @@ export const useAppStore = create<AppState>()(
           : ['nlu', 'schematic', 'layout'];
         for (const stage of stages) {
           try {
-            await get().runStage(stage, projectId);
+            await get().runStage(stage, projectId, options);
           } catch {
             // Stop pipeline on error
             break;
@@ -919,6 +1036,85 @@ export const useAppStore = create<AppState>()(
     },
     {
       name: 'nl2pcb-storage',
+      version: 2,
+      migrate: (persistedState: unknown): Record<string, unknown> => {
+        const raw =
+          persistedState && typeof persistedState === 'object'
+            ? (persistedState as Record<string, unknown>)
+            : {};
+
+        const rawProjects = Array.isArray(raw.projects) ? raw.projects : [];
+        const validProjects: ProjectState[] = rawProjects
+          .filter((p): p is Record<string, unknown> => Boolean(p && typeof p === 'object' && typeof (p as Record<string, unknown>).id === 'string'))
+          .map((p) => {
+            const statuses =
+              p.stageStatuses && typeof p.stageStatuses === 'object'
+                ? (p.stageStatuses as Record<string, StageStatus>)
+                : {};
+            return {
+              id: String(p.id),
+              name: typeof p.name === 'string' && p.name ? p.name : 'Untitled Project',
+              spec: (p.spec as CircuitSpec | null) ?? null,
+              schematic: (p.schematic as SchematicGraph | null) ?? null,
+              optimization: (p.optimization as OptimizationData | null) ?? null,
+              currentStage:
+                p.currentStage === 'nlu' || p.currentStage === 'schematic' || p.currentStage === 'layout'
+                  ? p.currentStage
+                  : 'nlu',
+              stageStatuses: {
+                nlu: statuses.nlu === 'done' || statuses.nlu === 'error' ? statuses.nlu : 'pending',
+                schematic: statuses.schematic === 'done' || statuses.schematic === 'error' ? statuses.schematic : 'pending',
+                layout: statuses.layout === 'done' || statuses.layout === 'error' ? statuses.layout : 'pending',
+              },
+              logs: Array.isArray(p.logs) ? p.logs.filter((l): l is string => typeof l === 'string') : [],
+            };
+          });
+
+        if (validProjects.length === 0) {
+          validProjects.push(createEmptyProject('default-project', 'Untitled Project'));
+        }
+
+        const activeId =
+          typeof raw.activeProjectId === 'string' &&
+          validProjects.some((p) => p.id === raw.activeProjectId)
+            ? raw.activeProjectId
+            : validProjects[0].id;
+
+        const rawViewer =
+          raw.pcbViewer && typeof raw.pcbViewer === 'object'
+            ? (raw.pcbViewer as Record<string, unknown>)
+            : {};
+
+        const rawOpts =
+          raw.optimizationOptions && typeof raw.optimizationOptions === 'object'
+            ? (raw.optimizationOptions as Record<string, unknown>)
+            : {};
+
+        return {
+          ...raw,
+          projects: validProjects,
+          activeProjectId: activeId,
+          activeTab:
+            raw.activeTab === 'spec' ||
+            raw.activeTab === 'schematic' ||
+            raw.activeTab === 'pcb' ||
+            raw.activeTab === 'optimization'
+              ? raw.activeTab
+              : 'spec',
+          pcbViewer: {
+            viewMode: rawViewer.viewMode === '2d' ? '2d' : '3d',
+            showTraces: typeof rawViewer.showTraces === 'boolean' ? rawViewer.showTraces : true,
+            showRatsnest: typeof rawViewer.showRatsnest === 'boolean' ? rawViewer.showRatsnest : true,
+            showSilkscreen: typeof rawViewer.showSilkscreen === 'boolean' ? rawViewer.showSilkscreen : true,
+            showEmiHeatmap: typeof rawViewer.showEmiHeatmap === 'boolean' ? rawViewer.showEmiHeatmap : false,
+          },
+          optimizationOptions: {
+            generations: typeof rawOpts.generations === 'number' && rawOpts.generations >= 1 ? rawOpts.generations : 10,
+            popSize: typeof rawOpts.popSize === 'number' && rawOpts.popSize >= 4 ? rawOpts.popSize : 16,
+            seed: typeof rawOpts.seed === 'number' && Number.isFinite(rawOpts.seed) ? rawOpts.seed : 42,
+          },
+        };
+      },
       onRehydrateStorage: () => (state) => {
         if (!state) return;
         state.projects = state.projects.map((p) => {

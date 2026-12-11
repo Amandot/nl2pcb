@@ -463,21 +463,35 @@ const triggerAutoRouteTool: AssistantToolProps<Record<string, never>, unknown> =
 };
 
 const runPipelineStageTool: AssistantToolProps<
-  { stage: "nlu" | "schematic" | "layout" | "all" },
+  {
+    stage: "nlu" | "schematic" | "layout" | "all";
+    generations?: number;
+    popSize?: number;
+    seed?: number;
+  },
   unknown
 > = {
   toolName: "runPipelineStage",
   description:
-    "Run a synthesis/optimization pipeline stage ('nlu', 'schematic', 'layout') or 'all' stages on the active project.",
+    "Run a synthesis/optimization pipeline stage ('nlu', 'schematic', 'layout') or 'all' stages on the active project, with optional NSGA-II generations, popSize, and seed.",
   parameters: z.object({
     stage: z.enum(["nlu", "schematic", "layout", "all"]),
+    generations: z.number().int().min(1).max(200).optional(),
+    popSize: z.number().int().min(4).max(200).optional(),
+    seed: z.number().int().optional(),
   }),
-  execute: async ({ stage }) => {
+  execute: async ({ stage, generations, popSize, seed }) => {
     const store = useAppStore.getState();
+    const targetProjectId = store.activeProjectId ?? undefined;
+    const opts = {
+      ...(generations !== undefined ? { generations } : {}),
+      ...(popSize !== undefined ? { popSize } : {}),
+      ...(seed !== undefined ? { seed } : {}),
+    };
     if (stage === "all") {
-      await store.runAllStages();
+      await store.runAllStages(targetProjectId, opts);
     } else {
-      await store.runStage(stage);
+      await store.runStage(stage, targetProjectId, opts);
     }
     const afterState = useAppStore.getState();
     const active = afterState.projects.find(

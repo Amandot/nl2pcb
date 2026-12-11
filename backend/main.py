@@ -258,6 +258,15 @@ def get_job_endpoint(job_id: str):
     return job.to_status_response()
 
 
+@app.post("/api/jobs/{job_id}/cancel", tags=["Jobs"])
+async def cancel_job_endpoint(job_id: str):
+    """Cancels a pending or running job."""
+    job = await orchestration_service.cancel_job(job_id)
+    if not job:
+        raise HTTPException(status_code=404, detail=f"Job '{job_id}' not found.")
+    return {"status": job.status, "job_id": job.job_id}
+
+
 @app.websocket("/api/jobs/{job_id}/stream")
 async def job_websocket_stream(websocket: WebSocket, job_id: str):
     """

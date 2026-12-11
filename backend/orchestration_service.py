@@ -66,7 +66,8 @@ class JobInfo:
         self.job_id = job_id
         self.stage = stage
         self.project_id = project_id
-        self.status = "pending"  # pending, running, completed, failed
+        self.status = "pending"  # pending, running, completed, failed, cancelled
+        self.cancelled = False
         self.progress = 0.0      # 0.0 to 1.0
         self.step = "Queued"
         self.logs: List[str] = []
@@ -119,6 +120,20 @@ def create_job(stage: str, project_id: Optional[str] = None) -> str:
     JOBS[job_id] = job
     JOB_WEBSOCKETS[job_id] = set()
     return job_id
+
+
+async def cancel_job(job_id: str) -> Optional[JobInfo]:
+    """Marks a pending or running job as cancelled and notifies subscribers."""
+    job = JOBS.get(job_id)
+    if not job:
+        return None
+    if job.status in ("pending", "running"):
+        job.cancelled = True
+        job.status = "cancelled"
+        job.step = "Cancelled"
+        job.add_log("[INFO] Job cancelled by client.")
+        await broadcast_job_event(job_id, "cancelled", {})
+    return job
 
 
 async def broadcast_job_event(job_id: str, event_type: str, data: Dict[str, Any]) -> None:
@@ -256,6 +271,9 @@ async def run_nlu_worker(job_id: str, req: JobRunRequest) -> None:
         log_msg = job.add_log(f"[INFO] Successfully parsed spec: Topology={spec.topology.upper()} | Vin={spec.vin} | Vout={spec.vout} | Iout={spec.current}")
         await broadcast_job_event(job_id, "log", {"log": log_msg})
 
+        if job.cancelled:
+            return
+
         # Update project if linked
         if req.project_id:
             projects_service.update_project(
@@ -381,6 +399,9 @@ async def run_schematic_worker(job_id: str, req: JobRunRequest) -> None:
         job.progress = 0.85
         await broadcast_job_event(job_id, "status", {"progress": 0.85, "step": "Exporting schematic netlist"})
 
+        if job.cancelled:
+            return
+
         # Update project if linked
         if req.project_id:
             projects_service.update_project(
@@ -440,9 +461,9 @@ async def run_layout_worker(job_id: str, req: JobRunRequest) -> None:
                 spec = project.spec
 
         topology_name = spec.topology if spec else "buck"
-        generations = req.generations or 10
-        pop_size = req.pop_size or 16
-        seed = req.seed or 42
+        generations = req.generations if req.generations is not None else 10
+        pop_size = req.pop_size if req.pop_size is not None else 16
+        seed = req.seed if req.seed is not None else 42
 
         circuit_spec = export_service.generate_circuit_for_topology(
             topology_name, f"{topology_name}_opt", spec, seed=seed
@@ -537,6 +558,9 @@ async def run_layout_worker(job_id: str, req: JobRunRequest) -> None:
             convergence=convergence,
             metrics=metrics,
         )
+
+        if job.cancelled:
+            return
 
         job.status = "completed"
         job.progress = 1.0

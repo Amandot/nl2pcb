@@ -45,7 +45,7 @@ export interface JobStatusResponse {
   job_id: string;
   project_id?: string;
   stage: string;
-  status: 'pending' | 'running' | 'completed' | 'failed';
+  status: 'pending' | 'running' | 'completed' | 'failed' | 'cancelled';
   progress: number;
   step: string;
   logs: string[];
@@ -94,6 +94,7 @@ export interface JobStreamHandlers {
   onParetoFront?: (points: OptimizationPoint[]) => void;
   onComplete?: (result: JobStageResult | undefined) => void;
   onError?: (error: string, stage?: string) => void;
+  onCancelled?: () => void;
 }
 
 // =========================================================================
@@ -230,6 +231,17 @@ export async function getJobStatus(jobId: string): Promise<JobStatusResponse> {
   return response.json();
 }
 
+export async function cancelJob(jobId: string): Promise<{ status: string }> {
+  const response = await fetch(`${BACKEND_URL}/api/jobs/${jobId}/cancel`, {
+    method: 'POST',
+  });
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => null);
+    throw new Error(errorData?.detail || 'Failed to cancel job.');
+  }
+  return response.json();
+}
+
 export function getJobWebSocketUrl(jobId: string): string {
   const wsProto = BACKEND_URL.startsWith('https') ? 'wss' : 'ws';
   const cleanUrl = BACKEND_URL.replace(/^https?:\/\//, '');
@@ -237,8 +249,8 @@ export function getJobWebSocketUrl(jobId: string): string {
 }
 
 /**
- * Connects to the real-time job stream via WebSocket with automatic
- * polling fallback if WebSockets are unavailable or unexpectedly close.
+ * Connects to the real-time job stream via WebSocket with bounded reconnect
+ * and sequential polling fallback if WebSockets are unavailable or close.
  *
  * Returns an unsubscribe/cleanup function.
  */
@@ -248,119 +260,196 @@ export function streamJob(
 ): () => void {
   let isCleanedUp = false;
   let ws: WebSocket | null = null;
-  let pollingInterval: NodeJS.Timeout | null = null;
+  let pollingTimer: ReturnType<typeof setTimeout> | null = null;
+  let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
   let hasReceivedTerminalEvent = false;
+  let seenLogCount = 0;
+  let wsReconnectAttempts = 0;
+  let consecutivePollFailures = 0;
+  const MAX_WS_RECONNECTS = 2;
+  const MAX_POLL_FAILURES = 10;
 
-  const startPollingFallback = () => {
-    if (isCleanedUp || hasReceivedTerminalEvent || pollingInterval) return;
-
-    pollingInterval = setInterval(async () => {
-      if (isCleanedUp || hasReceivedTerminalEvent) {
-        if (pollingInterval) clearInterval(pollingInterval);
-        return;
-      }
-      try {
-        const status = await getJobStatus(jobId);
-        if (handlers.onStatus) {
-          handlers.onStatus({ progress: status.progress, step: status.step });
-        }
-        if (status.logs && handlers.onLog) {
-          status.logs.forEach((log) => handlers.onLog?.(log));
-        }
-        if (status.status === 'completed') {
-          hasReceivedTerminalEvent = true;
-          if (pollingInterval) clearInterval(pollingInterval);
-          handlers.onComplete?.(status.result);
-        } else if (status.status === 'failed') {
-          hasReceivedTerminalEvent = true;
-          if (pollingInterval) clearInterval(pollingInterval);
-          handlers.onError?.(status.error || 'Job failed', status.stage);
-        }
-      } catch {
-        // Suppress temporary polling errors
-      }
-    }, 750);
+  const stopPolling = () => {
+    if (pollingTimer) {
+      clearTimeout(pollingTimer);
+      pollingTimer = null;
+    }
   };
 
-  try {
-    const wsUrl = getJobWebSocketUrl(jobId);
-    ws = new WebSocket(wsUrl);
-
-    ws.onmessage = (event) => {
-      if (isCleanedUp) return;
-      try {
-        const data = JSON.parse(event.data);
-        switch (data.event) {
-          case 'init':
-            handlers.onInit?.(data);
-            if (data.logs && Array.isArray(data.logs)) {
-              data.logs.forEach((l: string) => handlers.onLog?.(l));
-            }
-            if (data.status === 'completed') {
-              hasReceivedTerminalEvent = true;
-              handlers.onComplete?.(data.result);
-            } else if (data.status === 'failed') {
-              hasReceivedTerminalEvent = true;
-              handlers.onError?.(data.error || 'Job failed', data.stage);
-            }
-            break;
-          case 'status':
-            handlers.onStatus?.({
-              progress: data.progress ?? 0,
-              step: data.step ?? '',
-            });
-            break;
-          case 'log':
-            if (data.log) handlers.onLog?.(data.log);
-            break;
-          case 'convergence':
-            if (data.point) handlers.onConvergence?.(data.point);
-            break;
-          case 'pareto_front':
-            if (data.pareto_front) handlers.onParetoFront?.(data.pareto_front);
-            break;
-          case 'complete':
-            hasReceivedTerminalEvent = true;
-            handlers.onComplete?.(data.result);
-            break;
-          case 'error':
-            hasReceivedTerminalEvent = true;
-            handlers.onError?.(data.error || 'Stage error occurred', data.stage);
-            break;
-        }
-      } catch (err) {
-        console.error('Failed to parse WebSocket job event:', err);
-      }
-    };
-
-    ws.onerror = () => {
-      if (!hasReceivedTerminalEvent && !isCleanedUp) {
-        startPollingFallback();
-      }
-    };
-
-    ws.onclose = () => {
-      if (!hasReceivedTerminalEvent && !isCleanedUp) {
-        startPollingFallback();
-      }
-    };
-  } catch {
-    startPollingFallback();
-  }
-
-  return () => {
+  const cleanupAll = () => {
     isCleanedUp = true;
+    stopPolling();
+    if (reconnectTimer) {
+      clearTimeout(reconnectTimer);
+      reconnectTimer = null;
+    }
     if (ws) {
       try {
         ws.close();
-      } catch {}
+      } catch {
+        // Ignore close errors
+      }
       ws = null;
     }
-    if (pollingInterval) {
-      clearInterval(pollingInterval);
-      pollingInterval = null;
+  };
+
+  const emitNewLogs = (logs: string[] | undefined) => {
+    if (!logs || !handlers.onLog) return;
+    if (logs.length > seenLogCount) {
+      const fresh = logs.slice(seenLogCount);
+      seenLogCount = logs.length;
+      fresh.forEach((log) => handlers.onLog?.(log));
     }
   };
+
+  const startPollingFallback = () => {
+    if (isCleanedUp || hasReceivedTerminalEvent || pollingTimer) return;
+
+    const pollOnce = async () => {
+      if (isCleanedUp || hasReceivedTerminalEvent) return;
+      try {
+        const status = await getJobStatus(jobId);
+        if (isCleanedUp || hasReceivedTerminalEvent) return;
+        consecutivePollFailures = 0;
+
+        handlers.onStatus?.({ progress: status.progress, step: status.step });
+        emitNewLogs(status.logs);
+
+        if (status.status === 'completed') {
+          hasReceivedTerminalEvent = true;
+          cleanupAll();
+          handlers.onComplete?.(status.result);
+          return;
+        }
+        if (status.status === 'failed') {
+          hasReceivedTerminalEvent = true;
+          cleanupAll();
+          handlers.onError?.(status.error || 'Job failed', status.stage);
+          return;
+        }
+        if (status.status === 'cancelled') {
+          hasReceivedTerminalEvent = true;
+          cleanupAll();
+          handlers.onCancelled?.();
+          return;
+        }
+      } catch (err: unknown) {
+        consecutivePollFailures += 1;
+        const msg = err instanceof Error ? err.message : 'Polling failed';
+        if (msg.toLowerCase().includes('not found') || consecutivePollFailures >= MAX_POLL_FAILURES) {
+          hasReceivedTerminalEvent = true;
+          cleanupAll();
+          handlers.onError?.(msg);
+          return;
+        }
+      }
+
+      if (!isCleanedUp && !hasReceivedTerminalEvent) {
+        pollingTimer = setTimeout(pollOnce, 750);
+      }
+    };
+
+    pollingTimer = setTimeout(pollOnce, 300);
+  };
+
+  const connectWebSocket = () => {
+    if (isCleanedUp || hasReceivedTerminalEvent) return;
+    try {
+      const wsUrl = getJobWebSocketUrl(jobId);
+      ws = new WebSocket(wsUrl);
+
+      ws.onopen = () => {
+        wsReconnectAttempts = 0;
+        stopPolling();
+      };
+
+      ws.onmessage = (event) => {
+        if (isCleanedUp || hasReceivedTerminalEvent) return;
+        try {
+          const data = JSON.parse(event.data);
+          switch (data.event) {
+            case 'init':
+              handlers.onInit?.(data);
+              if (Array.isArray(data.logs)) {
+                emitNewLogs(data.logs as string[]);
+              }
+              if (data.status === 'completed') {
+                hasReceivedTerminalEvent = true;
+                cleanupAll();
+                handlers.onComplete?.(data.result);
+              } else if (data.status === 'failed') {
+                hasReceivedTerminalEvent = true;
+                cleanupAll();
+                handlers.onError?.(data.error || 'Job failed', data.stage);
+              } else if (data.status === 'cancelled') {
+                hasReceivedTerminalEvent = true;
+                cleanupAll();
+                handlers.onCancelled?.();
+              }
+              break;
+            case 'status':
+              handlers.onStatus?.({
+                progress: data.progress ?? 0,
+                step: data.step ?? '',
+              });
+              break;
+            case 'log':
+              if (data.log) {
+                seenLogCount += 1;
+                handlers.onLog?.(data.log);
+              }
+              break;
+            case 'convergence':
+              if (data.point) handlers.onConvergence?.(data.point);
+              break;
+            case 'pareto_front':
+              if (data.pareto_front) handlers.onParetoFront?.(data.pareto_front);
+              break;
+            case 'complete':
+              hasReceivedTerminalEvent = true;
+              cleanupAll();
+              handlers.onComplete?.(data.result);
+              break;
+            case 'error':
+              hasReceivedTerminalEvent = true;
+              cleanupAll();
+              handlers.onError?.(data.error || 'Stage error occurred', data.stage);
+              break;
+            case 'cancelled':
+              hasReceivedTerminalEvent = true;
+              cleanupAll();
+              handlers.onCancelled?.();
+              break;
+          }
+        } catch (err) {
+          console.error('Failed to parse WebSocket job event:', err);
+        }
+      };
+
+      ws.onerror = () => {
+        if (!hasReceivedTerminalEvent && !isCleanedUp) {
+          startPollingFallback();
+        }
+      };
+
+      ws.onclose = () => {
+        ws = null;
+        if (hasReceivedTerminalEvent || isCleanedUp) return;
+        startPollingFallback();
+        if (wsReconnectAttempts < MAX_WS_RECONNECTS) {
+          wsReconnectAttempts += 1;
+          const delayMs = 600 * wsReconnectAttempts;
+          reconnectTimer = setTimeout(connectWebSocket, delayMs);
+        }
+      };
+    } catch {
+      startPollingFallback();
+    }
+  };
+
+  connectWebSocket();
+
+  return cleanupAll;
 }
 
 // =========================================================================
