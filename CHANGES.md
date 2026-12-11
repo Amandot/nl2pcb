@@ -42,3 +42,20 @@
 - `npx eslint src`
 - `python -m compileall -q -x ".*(\.venv|venv|__pycache__).*" backend pipeline`
 - `npm run build`
+
+## Phase 3 — CSS and Layout (`B1-B11`)
+
+### Changes
+- **Fix font variable loop (`B1`)**:
+  - Updated `src/app/globals.css` so `--font-sans` and `--font-heading` reference `var(--font-geist-sans)` with sans-serif fallbacks instead of the self-referential `--font-sans: var(--font-sans)` loop, and `--font-mono` includes monospace fallbacks. Applied `font-sans overflow-x-hidden` on `html` and `body`.
+- **Responsive header & workspace layout (`B2-B10`)**:
+  - Updated `src/components/layout/TopBar.tsx` with `flex-wrap`, `min-w-0`, responsive button labels, and `order-3 xl:order-none` for the pipeline tracker so `Export` and `Settings` never clip below `1100px`.
+  - Updated `src/app/page.tsx` from `w-screen h-screen` to `w-full h-dvh` and `flex-col lg:flex-row` with responsive sidepanel sizing (`w-full h-[42vh] lg:h-auto lg:w-[340px] xl:w-[400px] 2xl:w-[420px]`) so `1600px`, `1280px`, `1024px`, and `768px` render without horizontal overflow.
+  - Updated `src/components/workspace/Workspace.tsx` tab header with `overflow-x-auto` and `whitespace-nowrap`.
+- **Empty SpecView prompt box (`B11`)**:
+  - Replaced the empty `SpecView` placeholder with a natural-language prompt textarea, `Parse Spec` action, inline error display, and quick preset buttons (`12V→3.3V Buck`, `3.7V→5V Boost`, `3.3V LDO`).
+
+### Verification
+- `npx tsc --noEmit`
+- `npx eslint src`
+- `npm run build`

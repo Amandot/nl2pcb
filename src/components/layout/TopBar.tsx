@@ -218,24 +218,24 @@ export function TopBar() {
   );
 
   return (
-    <header className="h-14 border-b border-zinc-800 bg-zinc-950 flex items-center justify-between px-4 shrink-0 select-none">
+    <header className="min-h-14 border-b border-zinc-800 bg-zinc-950 flex flex-wrap items-center justify-between gap-2 px-3 sm:px-4 py-1.5 shrink-0 select-none z-30">
       {/* Left: Logo & Project Selector */}
-      <div className="flex items-center gap-4">
-        <div className="flex items-center gap-2">
+      <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+        <div className="flex items-center gap-2 shrink-0">
           <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center shadow-md">
             <Cpu className="w-5 h-5 text-white" />
           </div>
-          <span className="font-serif font-bold text-lg text-zinc-100 tracking-wide">
+          <span className="font-sans font-bold text-base sm:text-lg text-zinc-100 tracking-wide hidden sm:inline">
             NL2PCB
           </span>
         </div>
 
-        <div className="h-5 w-px bg-zinc-800" />
+        <div className="h-5 w-px bg-zinc-800 hidden sm:block shrink-0" />
 
         {/* Project Selector */}
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-1 min-w-0">
           <select
-            className="bg-zinc-900 text-xs font-medium text-zinc-200 border border-zinc-800 rounded px-2.5 py-1.5 outline-none cursor-pointer hover:border-zinc-700 transition-colors"
+            className="bg-zinc-900 text-xs font-medium text-zinc-200 border border-zinc-800 rounded px-2 py-1.5 outline-none cursor-pointer hover:border-zinc-700 transition-colors max-w-[130px] sm:max-w-[180px] xl:max-w-[220px] truncate"
             value={activeProject.id}
             onChange={(e) => setActiveProject(e.target.value)}
           >
@@ -262,14 +262,15 @@ export function TopBar() {
         </div>
 
         {/* Load Example Menu (Phase 8 Requirement 3) */}
-        <div className="relative" ref={exampleMenuRef}>
+        <div className="relative shrink-0" ref={exampleMenuRef}>
           <button
             onClick={() => setIsExampleMenuOpen(!isExampleMenuOpen)}
-            className="flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium bg-zinc-900 hover:bg-zinc-800 text-indigo-300 hover:text-indigo-200 rounded-md border border-indigo-500/30 transition-colors shadow-sm"
+            className="flex items-center gap-1.5 px-2 sm:px-2.5 py-1.5 text-xs font-medium bg-zinc-900 hover:bg-zinc-800 text-indigo-300 hover:text-indigo-200 rounded-md border border-indigo-500/30 transition-colors shadow-sm whitespace-nowrap"
           >
-            <Sparkles className="w-3.5 h-3.5 text-indigo-400" />
-            <span>Load Example</span>
-            <ChevronDown className="w-3 h-3 opacity-70" />
+            <Sparkles className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
+            <span className="hidden md:inline">Load Example</span>
+            <span className="md:hidden">Examples</span>
+            <ChevronDown className="w-3 h-3 opacity-70 shrink-0" />
           </button>
 
           {isExampleMenuOpen && (
@@ -314,7 +315,7 @@ export function TopBar() {
       </div>
 
       {/* Center: Live Pipeline Tracker (Phase 8 Requirement 2) */}
-      <div className="flex items-center gap-1.5 bg-zinc-900/70 p-1 rounded-lg border border-zinc-800/80 shadow-inner">
+      <div className="order-3 xl:order-none w-full xl:w-auto flex items-center justify-center gap-1 sm:gap-1.5 bg-zinc-900/70 p-1 rounded-lg border border-zinc-800/80 shadow-inner overflow-x-auto">
         <StageIndicator
           stage="nlu"
           label="NLU Spec"
@@ -371,11 +372,11 @@ export function TopBar() {
       </div>
 
       {/* Right: Export & Settings */}
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-2 sm:gap-3 shrink-0">
         <div className="relative" ref={exportMenuRef}>
           <button
             onClick={() => setIsExportMenuOpen(!isExportMenuOpen)}
-            className="flex items-center gap-2 px-3 py-1.5 text-xs font-medium bg-zinc-800 hover:bg-zinc-700 text-zinc-200 rounded-md transition-colors border border-zinc-700"
+            className="flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1.5 text-xs font-medium bg-zinc-800 hover:bg-zinc-700 text-zinc-200 rounded-md transition-colors border border-zinc-700 whitespace-nowrap"
           >
             <Download className="w-3.5 h-3.5" />
             <span>Export</span>

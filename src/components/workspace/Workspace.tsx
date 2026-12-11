@@ -191,21 +191,65 @@ function SpecView() {
 
   if (!spec) {
     return (
-      <div className="flex-1 flex flex-col items-center justify-center p-8 text-center text-zinc-500">
-        <div className="w-12 h-12 rounded-xl bg-zinc-900 border border-zinc-800 flex items-center justify-center mb-3">
-          <FileText className="w-6 h-6 text-zinc-600" />
+      <div className="flex-1 overflow-y-auto overflow-x-hidden p-4 sm:p-8 flex items-center justify-center">
+        <div className="w-full max-w-2xl rounded-xl bg-zinc-900/60 border border-zinc-800/90 p-5 sm:p-6 space-y-4 shadow-xl">
+          <div className="flex items-start gap-3">
+            <div className="w-10 h-10 rounded-xl bg-indigo-500/10 border border-indigo-500/30 flex items-center justify-center shrink-0">
+              <Sparkles className="w-5 h-5 text-indigo-400" />
+            </div>
+            <div>
+              <h3 className="text-sm font-semibold text-zinc-100">
+                Describe Your Circuit Specification
+              </h3>
+              <p className="text-xs text-zinc-400 mt-0.5 leading-relaxed">
+                Enter natural language requirements below, pick a quick preset, or ask the AI Assistant to synthesize a schematic and 3D PCB layout.
+              </p>
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <textarea
+              value={nlInput}
+              onChange={(e) => setNlInput(e.target.value)}
+              rows={3}
+              placeholder="e.g. Design a 12V to 3.3V 2A synchronous buck converter at 500kHz with low EMI"
+              className="w-full rounded-lg bg-zinc-950 border border-zinc-800 focus:border-indigo-500 outline-none p-3 text-xs text-zinc-100 placeholder:text-zinc-600 resize-none"
+            />
+            {parseError && (
+              <p className="text-xs text-red-400 bg-red-950/30 border border-red-500/30 rounded-md px-3 py-2">
+                {parseError}
+              </p>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-[11px] text-zinc-500 mr-1">Quick Presets:</span>
+              {PRESET_SPECS.map((preset) => (
+                <button
+                  key={preset.label}
+                  type="button"
+                  onClick={() => applyPreset(preset)}
+                  className="px-2.5 py-1 rounded-md text-[11px] font-medium bg-zinc-950 hover:bg-zinc-800 text-zinc-300 border border-zinc-800 hover:border-zinc-700 transition-colors"
+                >
+                  {preset.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="flex items-center gap-2 ml-auto">
+              <button
+                type="button"
+                onClick={() => void handleParsePrompt()}
+                disabled={isParsing || !nlInput.trim()}
+                className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-md bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white text-xs font-medium transition-colors shadow-sm"
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>{isParsing ? 'Parsing...' : 'Parse Spec'}</span>
+              </button>
+            </div>
+          </div>
         </div>
-        <h3 className="text-sm font-semibold text-zinc-300 mb-1">No Specification Defined</h3>
-        <p className="text-xs text-zinc-500 max-w-sm mb-4 leading-relaxed">
-          Ask the AI Assistant to generate a specification, load a reference example from the top menu, or run the NLU stage.
-        </p>
-        <button
-          onClick={() => runStage('nlu')}
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-medium transition-colors shadow-sm"
-        >
-          <Play className="w-3.5 h-3.5 fill-current" />
-          <span>Run NLU Spec Extraction</span>
-        </button>
       </div>
     );
   }
@@ -1399,13 +1443,13 @@ export function Workspace() {
   return (
     <div className="flex flex-col h-full w-full">
       {/* Tab Header */}
-      <div className="flex items-center gap-2 px-4 py-2 bg-[#0a0a0a] border-b border-zinc-800 shrink-0">
+      <div className="flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 bg-[#0a0a0a] border-b border-zinc-800 shrink-0 overflow-x-auto">
         {tabs.map((tab) => (
           <button
             key={tab.id}
             onClick={() => setActiveTab(tab.id)}
             className={`
-              flex items-center gap-2 px-3 py-1.5 rounded-md text-sm font-medium transition-colors relative
+              flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1.5 rounded-md text-xs sm:text-sm font-medium transition-colors relative whitespace-nowrap shrink-0
               ${
                 activeTab === tab.id
                   ? 'text-zinc-100'
