@@ -1,5 +1,3 @@
-version: "3.8"
-
 services:
   # ============================================================================
   # 1. NL2PCB FastAPI Orchestration Backend
@@ -18,12 +16,13 @@ services:
       - PYTHONUNBUFFERED=1
       - HUGGINGFACE_HUB_ENABLE_HF_TRANSFER=0
     env_file:
-      - backend/.env
+      - path: backend/.env
+        required: false
     volumes:
       - ./checkpoints:/app/checkpoints
       - ./backend/data:/app/backend/data
       - ./data:/app/data
-      - ./jobs:/app/jobs
+      - ./backend/jobs:/app/backend/jobs
     networks:
       - nl2pcb-network
     healthcheck:
@@ -34,7 +33,7 @@ services:
       start_period: 10s
 
   # ============================================================================
-  # 2. NL2PCB Compute Worker Service (GNN/CNN Optimization & Inference)
+  # 2. NL2PCB Compute Worker Service (Heartbeat / Container Health)
   # ============================================================================
   worker:
     build:
@@ -43,16 +42,17 @@ services:
     image: nl2pcb-worker:latest
     container_name: nl2pcb-worker
     restart: unless-stopped
-    command: ["python", "backend/worker.py", "--poll-interval", "2.0"]
+    command: ["python", "-m", "backend.worker", "--poll-interval", "2.0"]
     environment:
       - PYTHONUNBUFFERED=1
     env_file:
-      - backend/.env
+      - path: backend/.env
+        required: false
     volumes:
       - ./checkpoints:/app/checkpoints
       - ./backend/data:/app/backend/data
       - ./data:/app/data
-      - ./jobs:/app/jobs
+      - ./backend/jobs:/app/backend/jobs
     depends_on:
       backend:
         condition: service_healthy
@@ -79,7 +79,8 @@ services:
       - NEXT_PUBLIC_BACKEND_URL=${NEXT_PUBLIC_BACKEND_URL:-http://localhost:8000}
       - BACKEND_API_URL=http://backend:8000
     env_file:
-      - .env.local
+      - path: .env.local
+        required: false
     depends_on:
       backend:
         condition: service_healthy

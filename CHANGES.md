@@ -85,3 +85,28 @@
 - `npx eslint src`
 - `python -m compileall -q -x ".*(\.venv|venv|__pycache__).*" backend pipeline`
 - `npm run build`
+
+## Phase 5 — Docker, Config and Hygiene (`E1-E7, C6-C8`)
+
+### Changes
+- **Multi-stage `Dockerfile.frontend` & lockfile (`E1, C7`)**:
+  - Updated `Dockerfile.frontend` to install `devDependencies` and build in a `builder` stage (`NODE_ENV=development`), then copy artifacts into a `runner` stage with `NODE_ENV=production`.
+  - Regenerated `package-lock.json` via `npm install --package-lock-only` and verified `npm ci --dry-run` passes.
+- **Single `Dockerfile.backend` (`E2`)**:
+  - Removed duplicate `backend/Dockerfile`, removed `COPY data` from `Dockerfile.backend` (mount `./data` or fetch via `dvc pull`), and placed `freerouting.jar` in `/opt/freerouting/freerouting.jar`.
+- **Docker Compose & Env hygiene (`E3, E4, E6`)**:
+  - Updated `.dockerignore` to exclude `.env*` and `backend/.env*` while keeping `.env.example` / `backend/.env.example`.
+  - Added `.env.example` and `backend/.env.example`.
+  - Updated `docker-compose.yml` to drop obsolete `version: "3.8"` and set `env_file` entries to `required: false`.
+- **Repository hygiene & Python pinning (`E5, E7`)**:
+  - Removed tracked `__pycache__/*.pyc`, `backend/data/projects/*.json`, and `backend/jobs/*` from git index and updated `.gitignore`.
+  - Pinned Python dependencies and added `pytest` in `backend/requirements.txt`.
+- **Offline font fallback (`C6`)**:
+  - Removed `next/font/google` from `src/app/layout.tsx` and defined `--font-geist-sans` / `--font-geist-mono` system stacks in `src/app/globals.css` so `npm run build` works offline.
+
+### Verification
+- `npm ci --dry-run`
+- `npx tsc --noEmit`
+- `npx eslint src`
+- `python -m compileall -q -x ".*(\.venv|venv|__pycache__).*" backend pipeline`
+- `npm run build`

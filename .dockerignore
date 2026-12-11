@@ -12,6 +12,13 @@ __pycache__
 .pytest_cache
 jobs
 backend/jobs
+backend/data/projects/*.json
 dvc_storage
 checkpoints
 *.log
+.env
+.env.*
+!.env.example
+backend/.env
+backend/.env.*
+!backend/.env.example

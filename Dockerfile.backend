@@ -1,6 +1,5 @@
 # ==============================================================================
-# NL2PCB Backend & Worker Container (Python 3.11)
-# Supports both CPU and CUDA GPU execution environments
+# NL2PCB Backend & Worker Container (Python 3.11 + KiCad + Java + FreeRouting)
 # ==============================================================================
 FROM python:3.11-slim AS base
 
@@ -11,7 +10,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
-# Install system dependencies for scientific libraries, image rendering, and KiCad utilities
+# Install system dependencies for scientific libraries, KiCad CLI/pcbnew, and FreeRouting
 RUN apt-get update && apt-get install -y --no-install-recommends \
     wget \
     gnupg \
@@ -26,22 +25,23 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libglib2.0-0 \
     && rm -rf /var/lib/apt/lists/*
 
-# Download FreeRouting
-RUN wget -qO /app/freerouting.jar https://github.com/freerouting/freerouting/releases/download/v1.9.0/freerouting-1.9.0.jar
+# Download FreeRouting into /opt/freerouting/freerouting.jar
+RUN mkdir -p /opt/freerouting && \
+    wget -qO /opt/freerouting/freerouting.jar https://github.com/freerouting/freerouting/releases/download/v1.9.0/freerouting-1.9.0.jar
 
-# Copy requirements and install dependencies
+# Copy requirements and install pinned dependencies
 COPY backend/requirements.txt /app/backend/requirements.txt
 RUN pip install --no-cache-dir --upgrade pip && \
     pip install --no-cache-dir -r /app/backend/requirements.txt
 
-# Copy application source tree
+# Copy application source tree (data/ and checkpoints/ are mounted or fetched via `dvc pull`)
 COPY backend /app/backend
 COPY pipeline /app/pipeline
-COPY data /app/data
 COPY run_pipeline.py /app/run_pipeline.py
 
-# Create required runtime data and checkpoints folders
-RUN mkdir -p /app/checkpoints /app/backend/data /app/jobs /app/data/circuits /app/data/placements /app/data/rendered /app/data/simulation
+# Create required runtime directories
+RUN mkdir -p /app/checkpoints /app/backend/data/projects /app/backend/jobs /app/jobs \
+    /app/data/circuits /app/data/placements /app/data/rendered /app/data/simulation
 
 EXPOSE 8000
 
