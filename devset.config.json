@@ -1,5 +1,5 @@
 {
-  "version": "1.0.11",
+  "version": "1.0.12",
   "projectName": "nl2pcb",
   "services": [
     {
@@ -18,7 +18,9 @@
       "args": [
         "-m",
         "uvicorn",
-        "main:app",
+        "backend.main:app",
+        "--app-dir",
+        "..",
         "--reload",
         "--port",
         "8000"
